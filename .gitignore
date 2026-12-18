@@ -28,3 +28,6 @@ qa-reports/**/screenshots/
 .idea/
 *.swp
 *.iml
+
+# Quality-gate artifacts (crapper/dryer/mutator)
+.metrics/
