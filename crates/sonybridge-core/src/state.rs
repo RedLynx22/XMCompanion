@@ -198,10 +198,6 @@ impl StateMachine {
         self.seq = seq;
     }
 
-    pub fn ack_seq(&self) -> u8 {
-        self.seq.wrapping_sub(1)
-    }
-
     /// Register an inquiry so its capability flips to unsupported if the headset
     /// never answers.
     pub fn expect(&mut self, feature: &'static str) {

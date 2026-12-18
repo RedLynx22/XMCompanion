@@ -320,7 +320,7 @@ mod tests {
         encoded[last_idx] ^= 0xFF;
 
         let err = MdrFrame::decode(&encoded).expect_err("should reject invalid checksum");
-        matches!(err, FrameError::ChecksumMismatch { .. });
+        assert!(matches!(err, FrameError::ChecksumMismatch { .. }));
     }
 
     #[test]
@@ -331,6 +331,6 @@ mod tests {
 
         let truncated = &encoded[..encoded.len() - 2];
         let err = MdrFrame::decode(truncated).expect_err("should reject truncated frame");
-        matches!(err, FrameError::LengthMismatch { .. });
+        assert!(matches!(err, FrameError::LengthMismatch { .. }));
     }
 }
