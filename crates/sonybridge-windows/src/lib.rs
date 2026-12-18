@@ -1,21 +1,29 @@
 //! Windows platform-specific integrations for SonyBridge.
 //!
 //! Covers:
-//! - Bluetooth RFCOMM / WinRT StreamSocket transport
+//! - Sony MDR control channel over WinSock RFCOMM (`winsock.rs`, `link.rs`)
+//! - Bluetooth device enumeration through WinRT (`bluetooth.rs`)
 //! - Audio endpoint detection and default routing (A2DP vs Hands-Free via `IPolicyConfig`)
 //! - Per-user Windows startup registration (`HKCU\...\Run`)
 
 pub mod audio;
 pub mod autostart;
 pub mod bluetooth;
+pub mod link;
 pub mod probe;
+pub mod winsock;
 
-pub use audio::{AudioEndpoint, AudioEndpointSanitizer};
+pub use audio::{AudioActivity, AudioEndpoint, AudioEndpointSanitizer};
 pub use autostart::AutostartManager;
 pub use bluetooth::{
-    ConnectionDiagnostics, DiscoveredDevice, WinRtRfcommTransport, WindowsBluetoothManager,
+    ConnectionDiagnostics, DiscoveredDevice, WindowsBluetoothManager, SONY_MDR_V1_UUID,
+    SONY_MDR_V2_UUID,
 };
-pub use probe::run_diagnostic_probe;
+pub use link::{FrameReceiver, MdrLink};
+pub use probe::{run_diagnostic_probe, ProbeResult};
+pub use winsock::{
+    open_control_channel, ControlChannel, SonyControlSocket, WinSockError, WinSockRfcommTransport,
+};
 
 /// Attaches to the parent process console (e.g. PowerShell or cmd) so CLI output is displayed
 /// when invoked from a terminal even if built as a GUI subsystem application.
