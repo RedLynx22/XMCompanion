@@ -1,12 +1,22 @@
+mod monitor;
+
 use clap::{Parser, Subcommand};
+use sonybridge_core::commands;
+use sonybridge_core::models::{
+    AncDescriptor, AncMode, EqPreset, EqualizerState, HeadphoneModel, ProtocolVersion,
+};
 use sonybridge_core::protocol::MdrFrame;
 use sonybridge_core::state::StateMachine;
 use sonybridge_core::transport::{MockTransport, Transport};
-use sonybridge_windows::{AudioEndpointSanitizer, WindowsBluetoothManager};
+use sonybridge_windows::{
+    open_control_channel, run_diagnostic_probe, AudioEndpointSanitizer, MdrLink,
+    WindowsBluetoothManager,
+};
+use std::time::{Duration, Instant};
 
 #[derive(Parser, Debug)]
 #[command(name = "sonybridge-cli")]
-#[command(about = "SonyBridge Diagnostic Probe & Testing Utility", long_about = None)]
+#[command(about = "XMCompanion Diagnostic Probe & Command Utility", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -14,7 +24,7 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Probe the local Windows environment for paired Sony headphones and audio endpoints (M0 Spike)
+    /// Probe the local Windows environment: control channel, handshake, feature replies
     Probe,
     /// List all paired Bluetooth devices matching Sony signatures
     Devices,
@@ -24,6 +34,25 @@ enum Commands {
     EnforceA2dp,
     /// Run invariant verification against the core MDR protocol parser
     VerifyCore,
+    /// Open the live control channel and print the state the headset reports
+    Status,
+    /// Send one live command and print the headset reply (anc, eq, dsee, quality, touch, pause, autooff, speak, off)
+    Set {
+        /// Which setting to write
+        what: String,
+        /// Value: anc mode (off|nc|ambient|wind), EQ preset, or on/off
+        value: String,
+    },
+    /// Send raw command payloads (hex, spaces allowed) and print every reply
+    Raw {
+        /// One or more payloads, each quoted, e.g. "d8 d1 01 00" "d6 d1"
+        payloads: Vec<String>,
+    },
+    /// Log every wire frame for N seconds and test recovery after silence
+    Monitor {
+        /// Seconds to keep the channel open and poll
+        seconds: u64,
+    },
 }
 
 #[tokio::main]
@@ -33,7 +62,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Commands::Probe => {
-            sonybridge_windows::run_diagnostic_probe().await;
+            let result = run_diagnostic_probe().await;
+            println!("Device:      {} ({})", result.device_name, result.mac_address);
+            println!("Channel:     {}", if result.control_channel_open { "open" } else { "unreachable" });
+            println!("Handshake:   {}", if result.handshake_ok { "answered" } else { "no reply" });
+            println!("Answered:    {}", result.answered.join(", "));
+            println!("Silent:      {}", result.silent.join(", "));
+            if let Some(pct) = result.battery_percent {
+                println!("Battery:     {pct}%");
+            }
+            println!("Message:     {}", result.message);
+            for step in &result.troubleshooting_steps {
+                println!("  - {step}");
+            }
         }
         Commands::Devices => {
             let devices = WindowsBluetoothManager::discover_paired_sony_devices().await?;
@@ -52,11 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let endpoints = AudioEndpointSanitizer::enumerate_render_endpoints()?;
             println!("Active Audio Render Endpoints ({}):", endpoints.len());
             for ep in endpoints {
-                let status = if ep.is_hands_free {
-                    "HANDS-FREE"
-                } else {
-                    "STEREO"
-                };
+                let status = if ep.is_hands_free { "HANDS-FREE" } else { "STEREO" };
                 let def = if ep.is_default { "*DEFAULT*" } else { "" };
                 println!("[{:10}] {:9} {}", status, def, ep.id);
             }
@@ -70,29 +107,263 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut sm = StateMachine::new();
             let mut mock = MockTransport::new();
 
-            // Set ANC
             let frame = sm.set_anc(sonybridge_core::models::AncMode::NoiseCanceling);
-            mock.send(&frame.encode()).await?;
-            println!("Sent ANC set frame: {:02X?}", frame.encode());
+            mock.send(&frame.encode_wire()).await?;
+            println!("Sent ANC set frame: {:02X?}", frame.encode_wire());
 
-            // Set V1 Wire ANC
-            let v1_frame = sm.set_v1_anc(sonybridge_core::models::AncMode::NoiseCanceling);
-            mock.send(&v1_frame.encode_wire()).await?;
-            println!("Sent V1 Wire ANC frame: {:02X?}", v1_frame.encode_wire());
-
-            // Simulate incoming battery response from headphones
-            let incoming_battery_frame = MdrFrame::new(1, vec![0x02, 0x01, 88, 0x00]);
-            sm.handle_incoming_frame(&incoming_battery_frame)
-                .map_err(std::io::Error::other)?;
-
-            println!(
-                "Core State updated successfully: Battery = {}%",
-                sm.state.battery.percentage
-            );
+            let incoming = MdrFrame::new(1, vec![0x02, 0x01, 88, 0x00]);
+            sm.handle_incoming_frame(&incoming).map_err(std::io::Error::other)?;
             assert_eq!(sm.state.battery.percentage, 88);
             println!("Core invariant verification: PASS");
+        }
+        Commands::Status => {
+            let mut session = LiveSession::open().await?;
+            session.bootstrap()?;
+            session.pump(Duration::from_secs(6))?;
+            println!("{}", session.sm.state.battery_line());
+            println!("ANC:         {:?}", session.sm.state.anc);
+            println!("EQ:          {:?} bands {:?}", session.sm.state.equalizer.preset, session.sm.state.equalizer.bands);
+            println!(
+                "Settings:    touch={} pause={} auto_off={} speak_to_chat={}",
+                session.sm.state.settings.touch_sensor_enabled,
+                session.sm.state.settings.pause_when_removed,
+                session.sm.state.settings.auto_power_off,
+                session.sm.state.settings.speak_to_chat
+            );
+            println!(
+                "Audio:       dsee={:?} stable_connection={:?}",
+                session.sm.state.settings.audio.dsee, session.sm.state.settings.audio.stable_connection
+            );
+            println!(
+                "Supported:   {}",
+                [
+                    "battery", "anc", "equalizer", "eq_bands", "dsee", "bluetooth_quality",
+                    "touch", "pause_when_removed", "auto_power_off", "speak_to_chat",
+                    "wind_reduction"
+                ]
+                .iter()
+                .filter(|f| session.sm.state.capabilities.is_supported(f))
+                .map(|f| *f)
+                .collect::<Vec<_>>()
+                .join(", ")
+            );
+        }
+        Commands::Monitor { seconds } => {
+            monitor::run(seconds).await?;
+        }
+        Commands::Raw { payloads } => {
+            let mut parsed = Vec::new();
+            for text in &payloads {
+                let mut bytes = Vec::new();
+                for part in text.split(|c: char| c.is_whitespace() || c == ',' || c == '-') {
+                    if part.is_empty() {
+                        continue;
+                    }
+                    let value = u8::from_str_radix(part.trim(), 16)
+                        .map_err(|e| format!("bad hex byte '{part}': {e}"))?;
+                    bytes.push(value);
+                }
+                if bytes.is_empty() {
+                    return Err(format!("empty payload {text:?}").into());
+                }
+                parsed.push(bytes);
+            }
+
+            let mut session = LiveSession::open().await?;
+            session.bootstrap()?;
+            for payload in &parsed {
+                println!("TX {}", hex(payload));
+                session
+                    .link
+                    .send(payload)
+                    .map_err(|_| std::io::Error::other("control channel closed"))?;
+                std::thread::sleep(Duration::from_millis(350));
+            }
+            session.pump(Duration::from_secs(3))?;
+            println!(
+                "State now:   ANC {:?} | EQ {:?} | touch={} dsee={:?} pause={} auto_off={}",
+                session.sm.state.anc,
+                session.sm.state.equalizer.preset,
+                session.sm.state.settings.touch_sensor_enabled,
+                session.sm.state.settings.audio.dsee,
+                session.sm.state.settings.pause_when_removed,
+                session.sm.state.settings.auto_power_off,
+            );
+        }
+        Commands::Set { what, value } => {
+            let mut session = LiveSession::open().await?;
+            session.bootstrap()?;
+
+            // Read the headset's own replies first: an ANC write must echo the NC/ASM
+            // descriptors the device reports, or it is silently ignored.
+            session.pump(Duration::from_millis(1200))?;
+            let descriptor = session.sm.state.anc_descriptor;
+            println!("NC/ASM descriptors: {:?}", descriptor);
+            let payloads = build_set_payloads(&what, &value, descriptor)?;
+            for payload in payloads {
+                println!("TX {}", hex(&payload));
+                session.link.send(&payload).map_err(|_| std::io::Error::other("control channel closed"))?;
+            }
+            session.pump(Duration::from_secs(4))?;
+            println!("State now:   ANC {:?} | EQ {:?}", session.sm.state.anc, session.sm.state.equalizer.preset);
         }
     }
 
     Ok(())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Live MDR session over the WinSock control channel.
+struct LiveSession {
+    device_name: String,
+    link: MdrLink,
+    frames: std::sync::mpsc::Receiver<MdrFrame>,
+    sm: StateMachine,
+}
+
+impl LiveSession {
+    async fn open() -> Result<Self, Box<dyn std::error::Error>> {
+        let devices = WindowsBluetoothManager::discover_paired_sony_devices().await?;
+        let device = devices
+            .iter()
+            .find(|d| d.is_connected)
+            .or(devices.first())
+            .ok_or("No paired Sony headphone found in Windows Bluetooth devices")?;
+
+        let model = HeadphoneModel::from_device_name(&device.name);
+        let prefer_v2 = model.protocol_version() == ProtocolVersion::V2;
+
+        let channel = open_control_channel(device.mac_address, prefer_v2)
+            .map_err(|e| format!("Control channel for {} failed: {e}", device.name))?;
+        let (link, frames) = MdrLink::open(channel);
+
+        let mut sm = StateMachine::new();
+        sm.state.device_name = Some(device.name.clone());
+        sm.state.mac_address = Some(format!("{:012X}", device.mac_address));
+        sm.state.model = Some(model);
+        sm.state.protocol = Some(if prefer_v2 {
+            ProtocolVersion::V2
+        } else {
+            ProtocolVersion::V1
+        });
+
+        Ok(Self {
+            device_name: device.name.clone(),
+            link,
+            frames,
+            sm,
+        })
+    }
+
+    fn bootstrap(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let handshake = self.sm.build_handshake_frame();
+        self.link
+            .send(&handshake)
+            .map_err(|_| std::io::Error::other("control channel closed"))?;
+
+        // The headset ignores every other command until the handshake is answered.
+        let deadline = Instant::now() + Duration::from_millis(1500);
+        while !self.sm.channel_alive() && Instant::now() < deadline {
+            match self.frames.recv_timeout(Duration::from_millis(150)) {
+                Ok(frame) => {
+                    println!("RX {:02X?}", frame.payload);
+                    let _ = self.sm.handle_incoming_frame(&frame);
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+
+        for payload in self.sm.build_query_frames() {
+            self.link
+                .send(&payload)
+                .map_err(|_| std::io::Error::other("control channel closed"))?;
+            std::thread::sleep(Duration::from_millis(120));
+        }
+        Ok(())
+    }
+
+    /// Read frames until `until` elapses with nothing incoming.
+    fn pump(&mut self, until: Duration) -> Result<(), Box<dyn std::error::Error>> {
+        let start = Instant::now();
+        while start.elapsed() < until {
+            match self.frames.recv_timeout(Duration::from_millis(400)) {
+                Ok(frame) => {
+                    println!("RX {:02X?}", frame.payload);
+                    let _ = self.sm.handle_incoming_frame(&frame);
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    self.sm.expire_pending();
+                    if !self.sm.has_pending() && start.elapsed() > Duration::from_secs(2) {
+                        break;
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        self.sm.expire_pending();
+        Ok(())
+    }
+}
+
+impl Drop for LiveSession {
+    fn drop(&mut self) {
+        self.link.shutdown();
+    }
+}
+
+fn build_set_payloads(
+    what: &str,
+    value: &str,
+    descriptor: Option<AncDescriptor>,
+) -> Result<Vec<Vec<u8>>, Box<dyn std::error::Error>> {
+    let onoff = |v: &str| matches!(v.to_lowercase().as_str(), "on" | "1" | "true" | "yes");
+
+    match what.to_lowercase().as_str() {
+        "anc" => {
+            let mode = match value.to_lowercase().as_str() {
+                "off" => AncMode::Off,
+                "ambient" => AncMode::AmbientSound { level: 5, focus_on_voice: false },
+                "wind" => AncMode::WindNoiseReduction,
+                _ => AncMode::NoiseCanceling,
+            };
+            Ok(vec![commands::build_v1_ncasm_set_with(&mode, descriptor)])
+        }
+        "eq" => {
+            let preset = match value.to_lowercase().as_str() {
+                "off" => EqPreset::Off,
+                "bright" => EqPreset::Bright,
+                "excited" => EqPreset::Excited,
+                "mellow" => EqPreset::Mellow,
+                "relaxed" => EqPreset::Relaxed,
+                "vocal" => EqPreset::Vocal,
+                "treble" => EqPreset::TrebleBoost,
+                "bass" => EqPreset::BassBoost,
+                "speech" => EqPreset::Speech,
+                "manual" => EqPreset::Manual,
+                "custom1" => EqPreset::Custom1,
+                "custom2" => EqPreset::Custom2,
+                _ => return Err("Unknown EQ preset".into()),
+            };
+            Ok(commands::build_v1_equalizer_set(&EqualizerState {
+                preset,
+                bands: [0; 6],
+            }))
+        }
+        "dsee" => Ok(vec![commands::build_v1_dsee_set(onoff(value))]),
+        "quality" => Ok(vec![commands::build_v1_bluetooth_quality_set(onoff(value))]),
+        "touch" => Ok(vec![commands::build_v1_touch_set(onoff(value))]),
+        "pause" => Ok(vec![commands::build_v1_pause_set(onoff(value))]),
+        "autooff" => Ok(vec![commands::build_v1_auto_off_set(onoff(value))]),
+        "speak" => Ok(vec![commands::build_v1_speak_to_chat_set(onoff(value))]),
+        "off" => Ok(vec![commands::build_v1_power_off()]),
+        other => Err(format!("Unknown setting '{other}' (use anc, eq, dsee, quality, touch, pause, autooff, speak, off)").into()),
+    }
 }
