@@ -333,4 +333,77 @@ mod tests {
         let err = MdrFrame::decode(truncated).expect_err("should reject truncated frame");
         assert!(matches!(err, FrameError::LengthMismatch { .. }));
     }
+
+    #[test]
+    fn test_decode_accepts_every_valid_start_byte() {
+        // empty-payload frames for each accepted start byte: normal, extended, ACK, data
+        for &start in &[
+            START_MARKER_NORMAL,
+            START_MARKER_EXTENDED,
+            DATA_TYPE_ACK,
+            DATA_TYPE_DATA,
+        ] {
+            let mut frame = MdrFrame::new(3, Vec::new());
+            frame.start_byte = start;
+            let decoded = MdrFrame::decode(&frame.encode())
+                .unwrap_or_else(|e| panic!("start {start:#04x}: {e}"));
+            assert_eq!(decoded.start_byte, start);
+            assert!(decoded.payload.is_empty());
+        }
+        // a start byte outside the accepted set is rejected
+        let mut frame = MdrFrame::new(3, vec![0x01]);
+        frame.start_byte = 0x05;
+        assert!(matches!(
+            MdrFrame::decode(&frame.encode()),
+            Err(FrameError::InvalidStartByte(0x05))
+        ));
+    }
+
+    #[test]
+    fn test_truncation_reports_the_exact_missing_bytes() {
+        let frame = MdrFrame::new(1, vec![0x01, 0x02, 0x03]);
+        let encoded = frame.encode();
+        let err = MdrFrame::decode(&encoded[..encoded.len() - 1])
+            .expect_err("one byte short of the declared length must fail");
+        // declared 3 payload bytes, 2 bytes actually present after the header
+        assert!(matches!(
+            err,
+            FrameError::LengthMismatch {
+                declared: 3,
+                actual: 2
+            }
+        ));
+    }
+
+    #[test]
+    fn test_wire_frames_with_empty_payload_and_malformed_escape() {
+        // the smallest wire frame: 0x3E + 7 inner bytes + 0x3C
+        let frame = MdrFrame::new(5, Vec::new());
+        let wire = frame.encode_wire();
+        assert_eq!(wire.len(), 9);
+        let decoded = MdrFrame::decode_wire(&wire).expect("empty wire frame must decode");
+        assert_eq!(decoded.seq_no, 5);
+        assert!(decoded.payload.is_empty());
+
+        // a wire packet declaring more payload bytes than it carries is rejected
+        let inner: Vec<u8> = vec![0x0C, 0x01, 0x00, 0x00, 0x00, 0x03, 0xAA, 0xBB];
+        let mut packet = vec![WIRE_START_MARKER];
+        packet.extend_from_slice(&MdrFrame::escape_wire_bytes(&inner));
+        packet.push(WIRE_END_MARKER);
+        assert!(MdrFrame::decode_wire(&packet).is_err());
+
+        // declaring one payload byte and carrying exactly one is one byte
+        // short: the length check (6 + declared + 1) must reject it
+        let inner: Vec<u8> = vec![0x0C, 0x09, 0x00, 0x00, 0x00, 0x01, 0xAA];
+        let mut packet = vec![WIRE_START_MARKER];
+        packet.extend_from_slice(&MdrFrame::escape_wire_bytes(&inner));
+        packet.push(WIRE_END_MARKER);
+        assert!(MdrFrame::decode_wire(&packet).is_err());
+
+        // a trailing escape byte is malformed, not a panic
+        assert!(matches!(
+            MdrFrame::unescape_wire_bytes(&[0x68, WIRE_ESCAPE_BYTE]),
+            Err(FrameError::MalformedPayload(_))
+        ));
+    }
 }

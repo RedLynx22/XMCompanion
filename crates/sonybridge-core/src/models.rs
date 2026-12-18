@@ -177,3 +177,29 @@ pub struct AncDescriptor {
     /// Reply byte 5: ambient / voice-focus setting type.
     pub asm_setting_type: u8,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_never_invent_state() {
+        // battery: nothing reported yet, no level invented
+        let b = BatteryInfo::default();
+        assert_eq!(b.percentage, 0);
+        assert!(!b.charging);
+        assert!(!b.reported);
+        // equalizer: off with flat bands
+        let eq = EqualizerState::default();
+        assert_eq!(eq.preset, EqPreset::Off);
+        assert_eq!(eq.bands, [0, 0, 0, 0, 0, 0]);
+        // device settings: touch on, pause on, auto-off and speak-to-chat off
+        let s = DeviceSettings::default();
+        assert!(s.touch_sensor_enabled);
+        assert!(s.pause_when_removed);
+        assert!(!s.auto_power_off);
+        assert!(!s.speak_to_chat);
+        assert!(s.audio.dsee.is_none());
+        assert!(s.audio.stable_connection.is_none());
+    }
+}

@@ -821,4 +821,85 @@ mod tests {
         // Canonical replies carry no descriptors.
         assert_eq!(parse_anc_descriptor(&[0x08, 0x01, 0x01]), None);
     }
+
+    #[test]
+    fn anc_descriptor_requires_opcode_subopcode_and_length() {
+        // canonical 0x08 reply: long enough but not a v1 NC/ASM reply
+        assert_eq!(
+            parse_anc_descriptor(&[0x08, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00]),
+            None
+        );
+        // v1 reply with a foreign sub-opcode byte: not a descriptor reply
+        assert_eq!(
+            parse_anc_descriptor(&[0x67, 0x03, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00]),
+            None
+        );
+        // too short to carry the descriptor bytes
+        assert_eq!(parse_anc_descriptor(&[0x67, 0x02]), None);
+    }
+
+    #[test]
+    fn anc_response_boundaries_and_defaults() {
+        // a 3-byte canonical reply is valid: len < 3 rejects, len == 3 accepts
+        assert_eq!(
+            parse_anc_response(&[0x08, 0x01, 0x01]).unwrap(),
+            AncMode::NoiseCanceling
+        );
+        // ambient without level/focus bytes falls back to level 10, focus off
+        assert_eq!(
+            parse_anc_response(&[0x08, 0x01, 0x02]).unwrap(),
+            AncMode::AmbientSound {
+                level: 10,
+                focus_on_voice: false
+            }
+        );
+        // a v1 reply whose sub-opcode byte is not 0x02 is rejected
+        assert!(parse_anc_response(&[0x67, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]).is_err());
+        // v1 ambient with asm level byte 0 clamps up to 1, voice focus off
+        assert_eq!(
+            parse_anc_response(&[0x67, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]).unwrap(),
+            AncMode::AmbientSound {
+                level: 1,
+                focus_on_voice: false
+            }
+        );
+    }
+
+    #[test]
+    fn battery_charging_defaults_and_strict_v1_shape() {
+        // canonical reply without the charging byte defaults to not charging
+        let b = parse_battery_response(&[0x02, 0x01, 50]).unwrap();
+        assert_eq!(b.percentage, 50);
+        assert!(!b.charging);
+        // a v1 reply with a foreign sub-opcode byte is rejected
+        assert!(parse_battery_response(&[0x11, 0x01, 50, 0x00]).is_err());
+        // v1 charging byte: non-zero charges, zero does not
+        assert!(parse_battery_response(&[0x11, 0x00, 50, 0x01]).unwrap().charging);
+        assert!(!parse_battery_response(&[0x11, 0x00, 50, 0x00]).unwrap().charging);
+    }
+
+    #[test]
+    fn equalizer_bands_only_with_the_band_block() {
+        // a 3-byte v1 reply (preset only) is valid: Excited, no bands
+        assert_eq!(
+            parse_equalizer_response(&[0x57, 0x01, 0x11]).unwrap(),
+            (EqPreset::Excited, None)
+        );
+        // a long reply whose block marker is not 0x06 carries no bands
+        let long_no_block = [0x57u8, 0x01, 0x11, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A];
+        assert_eq!(
+            parse_equalizer_response(&long_no_block).unwrap(),
+            (EqPreset::Excited, None)
+        );
+    }
+
+    #[test]
+    fn touch_descriptor_needs_opcode_subopcode_and_length() {
+        // the exact 3-byte shape the headset replies with
+        assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1, 0x02]), Some(0x02));
+        // a foreign opcode carrying the touch sub-opcode is not a touch reply
+        assert_eq!(parse_touch_descriptor(&[0x99, 0xD1, 0x02]), None);
+        // too short to carry the descriptor byte
+        assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1]), None);
+    }
 }

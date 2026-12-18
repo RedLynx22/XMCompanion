@@ -115,4 +115,41 @@ mod tests {
         let decoded: AppConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded, cfg);
     }
+
+    #[test]
+    fn test_default_config_pins_every_factory_value() {
+        let cfg = AppConfig::default();
+        assert_eq!(cfg.language, "en");
+        assert!(cfg.auto_connect_on_startup);
+        assert!(cfg.enforce_a2dp_on_connect);
+        assert_eq!(cfg.low_battery_threshold, 20);
+        assert!(!cfg.onboarding_completed);
+        assert_eq!(cfg.active_profile, "Focus (ANC + Excited)");
+        assert_eq!(cfg.profiles.len(), 4);
+
+        let focus = &cfg.profiles[0];
+        assert_eq!(focus.name, "Focus (ANC + Excited)");
+        assert_eq!(focus.anc, AncMode::NoiseCanceling);
+        assert_eq!(focus.equalizer.preset, EqPreset::Excited);
+        assert_eq!(focus.equalizer.bands, [3, -1, 2, 4, 3, 1]);
+
+        let office = &cfg.profiles[1];
+        assert_eq!(
+            office.anc,
+            AncMode::AmbientSound {
+                level: 12,
+                focus_on_voice: true
+            }
+        );
+        assert_eq!(office.equalizer.preset, EqPreset::Vocal);
+        assert_eq!(office.equalizer.bands, [-1, -2, 3, 5, 2, -1]);
+
+        let cinema = &cfg.profiles[2];
+        assert_eq!(cinema.equalizer.preset, EqPreset::BassBoost);
+        assert_eq!(cinema.equalizer.bands, [6, 4, 2, 0, 0, 0]);
+
+        let reference = &cfg.profiles[3];
+        assert_eq!(reference.anc, AncMode::Off);
+        assert_eq!(reference.equalizer, EqualizerState::default());
+    }
 }

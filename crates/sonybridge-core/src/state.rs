@@ -643,4 +643,201 @@ mod tests {
         assert_eq!(sm.state.touch_descriptor, None);
         assert_eq!(sm.set_v1_touch(true), vec![0xD8, 0xD1, 0x02, 0x01]);
     }
+
+    #[test]
+    fn every_capability_arm_round_trips() {
+        let features = [
+            "battery",
+            "anc",
+            "equalizer",
+            "eq_bands",
+            "dsee",
+            "bluetooth_quality",
+            "touch",
+            "pause_when_removed",
+            "auto_power_off",
+            "speak_to_chat",
+            "wind_reduction",
+        ];
+        let mut caps = Capabilities::default();
+        for f in features {
+            assert!(!caps.is_supported(f), "{f} starts unsupported");
+            assert!(caps.is_pending(f), "{f} starts pending");
+        }
+        caps.handshake = Some(true);
+        caps.battery = Some(true);
+        caps.anc = Some(true);
+        caps.equalizer = Some(true);
+        caps.eq_bands = Some(true);
+        caps.dsee = Some(true);
+        caps.bluetooth_quality = Some(true);
+        caps.touch = Some(true);
+        caps.pause_when_removed = Some(true);
+        caps.auto_power_off = Some(true);
+        caps.speak_to_chat = Some(true);
+        caps.wind_reduction = Some(true);
+        for f in features {
+            assert!(caps.is_supported(f), "{f} supported once true");
+            assert!(!caps.is_pending(f), "{f} no longer pending");
+        }
+        caps.handshake = Some(false);
+        caps.battery = Some(false);
+        caps.anc = Some(false);
+        caps.equalizer = Some(false);
+        caps.eq_bands = Some(false);
+        caps.dsee = Some(false);
+        caps.bluetooth_quality = Some(false);
+        caps.touch = Some(false);
+        caps.pause_when_removed = Some(false);
+        caps.auto_power_off = Some(false);
+        caps.speak_to_chat = Some(false);
+        caps.wind_reduction = Some(false);
+        for f in features {
+            assert!(!caps.is_supported(f), "{f} unsupported once false");
+        }
+        // an unknown feature is never supported
+        assert!(!caps.is_supported("no_such_feature"));
+    }
+
+    #[test]
+    fn mark_supported_pins_features_and_keeps_other_inquiries() {
+        let features = [
+            "handshake",
+            "battery",
+            "anc",
+            "equalizer",
+            "eq_bands",
+            "dsee",
+            "bluetooth_quality",
+            "touch",
+            "pause_when_removed",
+            "auto_power_off",
+            "speak_to_chat",
+            "wind_reduction",
+        ];
+        let mut sm = StateMachine::new();
+        for f in features {
+            sm.expect(f);
+        }
+        sm.mark_supported("battery");
+        assert_eq!(sm.state.capabilities.battery, Some(true));
+        // marking one feature must not drop the other pending inquiries
+        assert!(sm.has_pending());
+        assert!(sm.state.capabilities.is_pending("anc"));
+        for f in features {
+            sm.mark_supported(f);
+        }
+        assert_eq!(sm.state.capabilities.handshake, Some(true));
+        assert_eq!(sm.state.capabilities.anc, Some(true));
+        assert_eq!(sm.state.capabilities.equalizer, Some(true));
+        assert_eq!(sm.state.capabilities.eq_bands, Some(true));
+        assert_eq!(sm.state.capabilities.dsee, Some(true));
+        assert_eq!(sm.state.capabilities.bluetooth_quality, Some(true));
+        assert_eq!(sm.state.capabilities.touch, Some(true));
+        assert_eq!(sm.state.capabilities.pause_when_removed, Some(true));
+        assert_eq!(sm.state.capabilities.auto_power_off, Some(true));
+        assert_eq!(sm.state.capabilities.speak_to_chat, Some(true));
+        assert_eq!(sm.state.capabilities.wind_reduction, Some(true));
+        assert!(!sm.has_pending());
+    }
+
+    #[test]
+    fn expect_deduplicates_and_honors_the_deadline() {
+        let mut sm = StateMachine::new();
+        sm.expect("battery");
+        sm.expect("battery");
+        // one inquiry per feature, no duplicates
+        assert_eq!(sm.pending.len(), 1);
+        // an inquiry inside its deadline stays pending
+        sm.expire_pending();
+        assert!(sm.state.capabilities.is_pending("battery"));
+        // a deadline that has passed flips the feature to unsupported
+        for entry in sm.pending.iter_mut() {
+            entry.1 = Instant::now() - Duration::from_millis(1);
+        }
+        sm.expire_pending();
+        assert_eq!(sm.state.capabilities.battery, Some(false));
+        assert!(!sm.has_pending());
+    }
+
+    #[test]
+    fn every_pending_feature_expires_to_unsupported() {
+        let features = [
+            "handshake",
+            "battery",
+            "anc",
+            "equalizer",
+            "eq_bands",
+            "dsee",
+            "bluetooth_quality",
+            "touch",
+            "pause_when_removed",
+            "auto_power_off",
+            "speak_to_chat",
+            "wind_reduction",
+        ];
+        for f in features {
+            let mut sm = StateMachine::new();
+            sm.expect(f);
+            for entry in sm.pending.iter_mut() {
+                entry.1 = Instant::now() - Duration::from_millis(1);
+            }
+            sm.expire_pending();
+            let field = match f {
+                "handshake" => sm.state.capabilities.handshake,
+                "battery" => sm.state.capabilities.battery,
+                "anc" => sm.state.capabilities.anc,
+                "equalizer" => sm.state.capabilities.equalizer,
+                "eq_bands" => sm.state.capabilities.eq_bands,
+                "dsee" => sm.state.capabilities.dsee,
+                "bluetooth_quality" => sm.state.capabilities.bluetooth_quality,
+                "touch" => sm.state.capabilities.touch,
+                "pause_when_removed" => sm.state.capabilities.pause_when_removed,
+                "auto_power_off" => sm.state.capabilities.auto_power_off,
+                "speak_to_chat" => sm.state.capabilities.speak_to_chat,
+                "wind_reduction" => sm.state.capabilities.wind_reduction,
+                other => panic!("unknown feature {other}"),
+            };
+            assert_eq!(field, Some(false), "{f} expires to unsupported");
+            assert!(!sm.has_pending(), "{f} inquiry dropped");
+        }
+    }
+
+    #[test]
+    fn ack_frames_carry_no_state_and_unknown_opcodes_are_tolerated() {
+        let mut sm = StateMachine::new();
+        // an ACK only rewrites the sequence: no live state to publish
+        assert!(!sm.handle_incoming_frame(&MdrFrame::new_ack(7)).unwrap());
+        assert_eq!(sm.current_seq(), 7);
+        // an unknown opcode is ignored but still counts as a processed frame
+        assert!(sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xAA, 0x00])).unwrap());
+        // an empty payload is an error
+        assert!(sm.handle_incoming_frame(&MdrFrame::new(1, Vec::new())).is_err());
+    }
+
+    #[test]
+    fn marking_one_feature_keeps_other_inquiries_expireable() {
+        let mut sm = StateMachine::new();
+        sm.expect("battery");
+        sm.expect("anc");
+        sm.mark_supported("battery");
+        // the "anc" inquiry must still exist: marking a different feature must
+        // not drop it, otherwise expiry never flips it to unsupported
+        for entry in sm.pending.iter_mut() {
+            if entry.0 == "anc" {
+                entry.1 = Instant::now() - Duration::from_millis(1);
+            }
+        }
+        sm.expire_pending();
+        assert_eq!(sm.state.capabilities.anc, Some(false));
+        assert_eq!(sm.state.capabilities.battery, Some(true));
+    }
+
+    #[test]
+    fn sequence_numbers_advance_by_one() {
+        let mut sm = StateMachine::new();
+        assert_eq!(sm.next_seq(), 0);
+        assert_eq!(sm.next_seq(), 1);
+        assert_eq!(sm.current_seq(), 2);
+    }
 }
