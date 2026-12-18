@@ -38,19 +38,42 @@ impl HeadphoneModel {
             Self::Unknown(s) => s.as_str(),
         }
     }
+
+    /// MDR protocol generation: v1 covers XM3/XM4, v2 covers XM5/XM6 and the
+    /// WF-1000XM4/XM5 earbuds.
+    pub fn protocol_version(&self) -> ProtocolVersion {
+        match self {
+            Self::Wh1000Xm3 | Self::Wh1000Xm4 | Self::Wf1000Xm4 => ProtocolVersion::V1,
+            Self::Wh1000Xm5 | Self::Wf1000Xm5 => ProtocolVersion::V2,
+            Self::Unknown(_) => ProtocolVersion::V1,
+        }
+    }
+}
+
+/// MDR protocol generation, which decides both the RFCOMM service UUID and the
+/// command byte layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ProtocolVersion {
+    V1,
+    V2,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BatteryInfo {
+    /// Battery percentage as reported by the headset.
     pub percentage: u8,
     pub charging: bool,
+    /// `false` until the headset has actually answered a battery inquiry, so the
+    /// UI can show "--" instead of inventing a level.
+    pub reported: bool,
 }
 
 impl Default for BatteryInfo {
     fn default() -> Self {
         Self {
-            percentage: 100,
+            percentage: 0,
             charging: false,
+            reported: false,
         }
     }
 }
@@ -66,6 +89,7 @@ pub enum AncMode {
         /// Emphasize human voice frequencies
         focus_on_voice: bool,
     },
+    /// Single-NC wind reduction: MDR v2 only (WH-1000XM5 and later).
     WindNoiseReduction,
 }
 
@@ -88,38 +112,68 @@ pub enum EqPreset {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EqualizerState {
     pub preset: EqPreset,
-    /// 5 frequency bands: [400Hz, 1kHz, 2.5kHz, 6.3kHz, 16kHz]
-    /// Value range: -10 to +10 dB
-    pub bands: [i8; 5],
-    /// Clear Bass level: -10 to +10
-    pub clear_bass: i8,
+    /// Six bands: [Bass, 400Hz, 1kHz, 2.5kHz, 6.3kHz, 16kHz].
+    /// Value range: -10 to +10 dB.
+    pub bands: [i8; 6],
 }
 
 impl Default for EqualizerState {
     fn default() -> Self {
         Self {
             preset: EqPreset::Off,
-            bands: [0, 0, 0, 0, 0],
-            clear_bass: 0,
+            bands: [0; 6],
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Settings carried by the grouped MDR v1 `0xE6`/`0xE8` (audio) family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct AudioSettings {
+    pub dsee: Option<bool>,
+    /// `Some(true)` = stable Bluetooth connection, `Some(false)` = sound quality.
+    pub stable_connection: Option<bool>,
+}
+
+/// Settings carried by the grouped MDR v1 `0xF6`/`0xF8` (system) family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SystemSettings {
+    pub pause_when_removed: Option<bool>,
+    pub auto_power_off: Option<bool>,
+    pub speak_to_chat: Option<bool>,
+}
+
+/// Headphone-side settings the app can read and write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceSettings {
-    pub auto_power_off_minutes: Option<u32>,
     pub touch_sensor_enabled: bool,
-    pub voice_guidance_enabled: bool,
-    pub sound_position: u8,
+    pub pause_when_removed: bool,
+    /// Turn the headphones off when they are taken off the head.
+    pub auto_power_off: bool,
+    pub speak_to_chat: bool,
+    pub audio: AudioSettings,
 }
 
 impl Default for DeviceSettings {
     fn default() -> Self {
         Self {
-            auto_power_off_minutes: Some(30),
             touch_sensor_enabled: true,
-            voice_guidance_enabled: true,
-            sound_position: 0,
+            pause_when_removed: true,
+            auto_power_off: false,
+            speak_to_chat: false,
+            audio: AudioSettings::default(),
         }
     }
+}
+
+/// NC/ASM feature descriptors as the headset reports them in its own MDR v1
+/// `0x67`/`0x69` replies. Writes echo these bytes verbatim instead of hardcoding
+/// another model's values: when a firmware or model revision reports different
+/// descriptors, a hardcoded write is silently ignored by the device (symptom: the
+/// setting does not change and the UI chip snaps back to the previous value).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AncDescriptor {
+    /// Reply byte 3: NC setting type (which ANC variant the headset implements).
+    pub nc_setting_type: u8,
+    /// Reply byte 5: ambient / voice-focus setting type.
+    pub asm_setting_type: u8,
 }

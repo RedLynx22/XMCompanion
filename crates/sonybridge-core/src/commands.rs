@@ -1,4 +1,6 @@
-use crate::models::{AncMode, BatteryInfo, EqPreset, EqualizerState};
+use crate::models::{
+    AncDescriptor, AncMode, AudioSettings, BatteryInfo, EqPreset, EqualizerState, SystemSettings,
+};
 use thiserror::Error;
 
 #[derive(Error, Debug, PartialEq, Eq)]
@@ -11,7 +13,12 @@ pub enum CommandError {
     InvalidParameter(String),
 }
 
-/// Known Sony MDR command categories (supporting both canonical and WH-1000XM3 MDR v1 opcodes).
+/// Sony MDR command opcodes.
+///
+/// `CMD_*` are the canonical (model-agnostic) categories kept for headless
+/// tests and the mock transport. `V1_*` are the physical MDR v1 opcodes of the
+/// WH-1000XM3/XM4 control channel; every byte layout below is the one the
+/// headset actually answers on real hardware.
 pub mod opcodes {
     pub const CMD_HANDSHAKE: u8 = 0x00;
     pub const CMD_HANDSHAKE_RET: u8 = 0x01;
@@ -20,11 +27,15 @@ pub mod opcodes {
     pub const CMD_NOISE_CANCELING: u8 = 0x08;
     pub const CMD_SYSTEM_SETTINGS: u8 = 0x0A;
 
-    // Physical WH-1000XM3 / MDR v1 hardware opcodes
-    pub const V1_BATTERY_GET: u8 = 0x12;
-    pub const V1_BATTERY_RET: u8 = 0x13;
-    pub const V1_BATTERY_NOTIFY: u8 = 0x15;
-    pub const V1_POWER_AUTO_OFF_SET: u8 = 0x28;
+    // MDR v1 (WH-1000XM3 / XM4). Each GET answers with the matching RET opcode,
+    // and the device pushes the NOTIFY opcode when the setting is changed with
+    // the headphones' own buttons.
+    pub const V1_HANDSHAKE_GET: u8 = 0x00;
+    pub const V1_HANDSHAKE_RET: u8 = 0x01;
+    pub const V1_BATTERY_GET: u8 = 0x10;
+    pub const V1_BATTERY_RET: u8 = 0x11;
+    pub const V1_BATTERY_NOTIFY: u8 = 0x13;
+    pub const V1_POWER_OFF: u8 = 0x22;
     pub const V1_EQEBB_GET: u8 = 0x56;
     pub const V1_EQEBB_RET: u8 = 0x57;
     pub const V1_EQEBB_SET: u8 = 0x58;
@@ -33,25 +44,116 @@ pub mod opcodes {
     pub const V1_NCASM_RET: u8 = 0x67;
     pub const V1_NCASM_SET: u8 = 0x68;
     pub const V1_NCASM_NOTIFY: u8 = 0x69;
-    pub const V1_SYSTEM_SET_PARAM: u8 = 0xD8;
+    pub const V1_TOUCH_GET: u8 = 0xD6;
+    pub const V1_TOUCH_RET: u8 = 0xD7;
+    pub const V1_TOUCH_SET: u8 = 0xD8;
+    pub const V1_TOUCH_NOTIFY: u8 = 0xD9;
+    pub const V1_SYSTEM_GET: u8 = 0xF6;
+    pub const V1_SYSTEM_RET: u8 = 0xF7;
+    pub const V1_SYSTEM_SET: u8 = 0xF8;
+    pub const V1_SYSTEM_NOTIFY: u8 = 0xF9;
+    pub const V1_AUDIO_GET: u8 = 0xE6;
+    pub const V1_AUDIO_RET: u8 = 0xE7;
+    pub const V1_AUDIO_SET: u8 = 0xE8;
+    pub const V1_AUDIO_NOTIFY: u8 = 0xE9;
+
+    /// Sub-opcode (payload byte 1) selectors for the grouped GET/SET families.
+    pub const SUB_PAUSE_WHEN_REMOVED: u8 = 0x03;
+    pub const SUB_AUTO_POWER_OFF: u8 = 0x04;
+    pub const SUB_SPEAK_TO_CHAT: u8 = 0x05;
+    pub const SUB_BLUETOOTH_QUALITY: u8 = 0x01;
+    pub const SUB_DSEE: u8 = 0x02;
+    pub const SUB_TOUCH: u8 = 0xD1;
 }
 
-/// Build handshake payload to query protocol capabilities.
+/// Equalizer preset names and their MDR v1 wire codes, in the order the
+/// headset reports them in the `0x57` reply (payload byte 2).
+pub const V1_EQ_NAMES: [&str; 12] = [
+    "Off",
+    "Bright",
+    "Excited",
+    "Mellow",
+    "Relaxed",
+    "Vocal",
+    "Treble Boost",
+    "Bass Boost",
+    "Speech",
+    "Manual",
+    "Custom 1",
+    "Custom 2",
+];
+
+pub const V1_EQ_CODES: [u8; 12] = [
+    0x00, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0xA0, 0xA1, 0xA2,
+];
+
+pub fn eq_preset_code(preset: EqPreset) -> u8 {
+    match preset {
+        EqPreset::Off => 0x00,
+        EqPreset::Bright => 0x10,
+        EqPreset::Excited => 0x11,
+        EqPreset::Mellow => 0x12,
+        EqPreset::Relaxed => 0x13,
+        EqPreset::Vocal => 0x14,
+        EqPreset::TrebleBoost => 0x15,
+        EqPreset::BassBoost => 0x16,
+        EqPreset::Speech => 0x17,
+        EqPreset::Manual => 0xA0,
+        EqPreset::Custom1 => 0xA1,
+        EqPreset::Custom2 => 0xA2,
+    }
+}
+
+pub fn eq_preset_from_code(code: u8) -> Option<EqPreset> {
+    Some(match code {
+        0x00 => EqPreset::Off,
+        0x10 => EqPreset::Bright,
+        0x11 => EqPreset::Excited,
+        0x12 => EqPreset::Mellow,
+        0x13 => EqPreset::Relaxed,
+        0x14 => EqPreset::Vocal,
+        0x15 => EqPreset::TrebleBoost,
+        0x16 => EqPreset::BassBoost,
+        0x17 => EqPreset::Speech,
+        0xA0 => EqPreset::Manual,
+        0xA1 => EqPreset::Custom1,
+        0xA2 => EqPreset::Custom2,
+        _ => return None,
+    })
+}
+
+/// The headset must be switched into the Manual slot before custom band values
+/// can be written to it.
+pub fn build_v1_eq_select_manual() -> Vec<u8> {
+    vec![opcodes::V1_EQEBB_SET, 0x01, 0xA0, 0x00]
+}
+
+/// Band values travel offset by +10 (`-10 dB` is `0x00`, `+10 dB` is `0x14`).
+pub fn build_v1_eq_write_bands(bands: &[i8; 6]) -> Vec<u8> {
+    let mut payload = vec![opcodes::V1_EQEBB_SET, 0x01, 0xFF, 0x06];
+    for band in bands.iter() {
+        payload.push((*band).clamp(-10, 10).wrapping_add(10) as u8);
+    }
+    payload
+}
+
+/// Handshake payload. The MDR v1 control channel answers **nothing** until this
+/// frame has been acknowledged, so it is the first frame of every session.
 pub fn build_handshake_query() -> Vec<u8> {
-    vec![opcodes::CMD_HANDSHAKE, 0x00]
+    vec![opcodes::V1_HANDSHAKE_GET, 0x00]
 }
 
-/// Build battery status query payload.
+/// Build battery status query payload (canonical format).
 pub fn build_battery_query() -> Vec<u8> {
     vec![opcodes::CMD_BATTERY, 0x00]
 }
 
-/// Build physical WH-1000XM3 MDR v1 battery inquiry (`0x12, 0x00`).
+/// Build MDR v1 battery inquiry (`0x10, 0x00`).
 pub fn build_v1_battery_query() -> Vec<u8> {
     vec![opcodes::V1_BATTERY_GET, 0x00]
 }
 
-/// Parse battery status response payload (supports both canonical `0x02` and MDR v1 `0x13`/`0x15`).
+/// Parse battery status response (canonical `0x02` and MDR v1 `0x11`/`0x13`).
 pub fn parse_battery_response(payload: &[u8]) -> Result<BatteryInfo, CommandError> {
     if payload.len() < 3 {
         return Err(CommandError::PayloadTooShort(
@@ -60,15 +162,19 @@ pub fn parse_battery_response(payload: &[u8]) -> Result<BatteryInfo, CommandErro
         ));
     }
     match payload[0] {
-        opcodes::CMD_BATTERY
-        | opcodes::V1_BATTERY_GET
-        | opcodes::V1_BATTERY_RET
-        | opcodes::V1_BATTERY_NOTIFY => {
-            let percentage = payload[2].min(100);
-            let charging = payload.get(3).map(|&b| b != 0).unwrap_or(false);
+        opcodes::CMD_BATTERY => Ok(BatteryInfo {
+            percentage: payload[2].min(100),
+            charging: payload.get(3).map(|&b| b != 0).unwrap_or(false),
+            reported: true,
+        }),
+        opcodes::V1_BATTERY_RET | opcodes::V1_BATTERY_NOTIFY => {
+            if payload[1] != 0x00 || payload.len() < 4 {
+                return Err(CommandError::PayloadTooShort(payload[0], payload.len()));
+            }
             Ok(BatteryInfo {
-                percentage,
-                charging,
+                percentage: payload[2].min(100),
+                charging: payload[3] != 0,
+                reported: true,
             })
         }
         other => Err(CommandError::UnknownCommand(other)),
@@ -98,39 +204,54 @@ pub fn build_anc_set(mode: &AncMode) -> Vec<u8> {
     }
 }
 
-/// Build physical WH-1000XM3 MDR v1 `NCASM_SET_PARAM` (`0x68`) payload.
-/// Format: `[0x68, 0x02, nc_asm_effect, nc_asm_setting_type, nc_dual_single_value, asm_setting_type, asm_id, asm_level]`
+/// Build MDR v1 `NCASM_SET_PARAM` (`0x68, 0x02, ...`) payload.
+///
+/// Verified layout:
+/// `[0x68, 0x02, effect, 0x02, nc_flag, 0x01, focus_on_voice, ambient_level]`
+/// with `effect = 0x11` when a mode is active / `0x00` when off, and
+/// `nc_flag = 0x01` for Noise Canceling, `0x00` for Ambient Sound.
 pub fn build_v1_ncasm_set(mode: &AncMode) -> Vec<u8> {
+    build_v1_ncasm_set_with(mode, None)
+}
+
+/// Fallback descriptors, used only before the headset has answered an NC/ASM
+/// inquiry. These are the WH-1000XM3 values, i.e. what that device reports itself.
+pub const DEFAULT_V1_ANC_DESCRIPTOR: AncDescriptor = AncDescriptor {
+    nc_setting_type: 0x02,
+    asm_setting_type: 0x01,
+};
+
+/// Build an MDR v1 NC/ASM set command echoing the descriptors the headset reported.
+///
+/// Bytes 3 and 5 of the command must match what the device declares in its own
+/// reply, otherwise the device ignores the write entirely.
+pub fn build_v1_ncasm_set_with(
+    mode: &AncMode,
+    descriptor: Option<AncDescriptor>,
+) -> Vec<u8> {
+    let descriptor = descriptor.unwrap_or(DEFAULT_V1_ANC_DESCRIPTOR);
+    let nc_setting = descriptor.nc_setting_type;
+    let asm_setting = descriptor.asm_setting_type;
     match mode {
         AncMode::Off => vec![
             opcodes::V1_NCASM_SET,
             0x02,
-            0x00, // Effect: Off
-            0x01,
             0x00,
-            0x01,
+            nc_setting,
             0x00,
-            0x00,
-        ],
-        AncMode::NoiseCanceling => vec![
-            opcodes::V1_NCASM_SET,
-            0x02,
-            0x01, // Effect: On
-            0x01,
-            0x02, // Dual NC (Full Noise Canceling)
-            0x01,
+            asm_setting,
             0x00,
             0x00,
         ],
-        AncMode::WindNoiseReduction => vec![
+        AncMode::NoiseCanceling | AncMode::WindNoiseReduction => vec![
             opcodes::V1_NCASM_SET,
             0x02,
-            0x01, // Effect: On
+            0x11,
+            nc_setting,
             0x01,
-            0x01, // Single NC (Wind Noise Reduction)
-            0x01,
+            asm_setting,
             0x00,
-            0x01,
+            0x00,
         ],
         AncMode::AmbientSound {
             level,
@@ -141,10 +262,10 @@ pub fn build_v1_ncasm_set(mode: &AncMode) -> Vec<u8> {
             vec![
                 opcodes::V1_NCASM_SET,
                 0x02,
-                0x11, // Adjustment / Ambient active
-                0x01,
-                0x00, // NC off, ASM active
-                0x01,
+                0x11,
+                nc_setting,
+                0x00,
+                asm_setting,
                 voice_byte,
                 clamped_level,
             ]
@@ -152,7 +273,28 @@ pub fn build_v1_ncasm_set(mode: &AncMode) -> Vec<u8> {
     }
 }
 
-/// Parse ANC / Ambient Sound response or notification payload (supports both canonical `0x08` and MDR v1 `0x67`/`0x68`/`0x69`).
+/// Extract the NC/ASM descriptors from a headset `0x67`/`0x69` reply.
+/// Returns `None` for canonical `0x08` replies, which carry no descriptors.
+pub fn parse_anc_descriptor(payload: &[u8]) -> Option<AncDescriptor> {
+    if payload.len() >= 8
+        && payload[1] == 0x02
+        && matches!(payload[0], opcodes::V1_NCASM_RET | opcodes::V1_NCASM_NOTIFY)
+    {
+        Some(AncDescriptor {
+            nc_setting_type: payload[3],
+            asm_setting_type: payload[5],
+        })
+    } else {
+        None
+    }
+}
+
+/// Build MDR v1 NC/ASM state inquiry (`0x66, 0x02`).
+pub fn build_v1_nc_query() -> Vec<u8> {
+    vec![opcodes::V1_NCASM_GET, 0x02]
+}
+
+/// Parse ANC / Ambient Sound response (canonical `0x08` and MDR v1 `0x67`/`0x69`).
 pub fn parse_anc_response(payload: &[u8]) -> Result<AncMode, CommandError> {
     if payload.len() < 3 {
         return Err(CommandError::PayloadTooShort(
@@ -184,24 +326,22 @@ pub fn parse_anc_response(payload: &[u8]) -> Result<AncMode, CommandError> {
                 ))),
             }
         }
-        opcodes::V1_NCASM_RET | opcodes::V1_NCASM_SET | opcodes::V1_NCASM_NOTIFY => {
-            if payload.len() < 8 {
+        opcodes::V1_NCASM_RET | opcodes::V1_NCASM_NOTIFY => {
+            if payload[1] != 0x02 || payload.len() < 8 {
                 return Err(CommandError::PayloadTooShort(payload[0], payload.len()));
             }
             let effect = payload[2];
-            let nc_value = payload[4];
+            let nc_flag = payload[4];
             let voice_focus = payload[6] != 0;
-            let asm_level = payload[7];
+            let asm_level = payload[7].clamp(1, 20);
 
             if effect == 0x00 {
                 Ok(AncMode::Off)
-            } else if nc_value == 0x02 && asm_level == 0 {
+            } else if nc_flag != 0 {
                 Ok(AncMode::NoiseCanceling)
-            } else if nc_value == 0x01 && asm_level <= 1 {
-                Ok(AncMode::WindNoiseReduction)
             } else {
                 Ok(AncMode::AmbientSound {
-                    level: asm_level.clamp(1, 20),
+                    level: asm_level,
                     focus_on_voice: voice_focus,
                 })
             }
@@ -228,46 +368,265 @@ pub fn build_equalizer_set(state: &EqualizerState) -> Vec<u8> {
     };
 
     let mut payload = vec![opcodes::CMD_EQUALIZER, 0x01, preset_id];
-    for band in state.bands {
-        let clamped = band.clamp(-10, 10);
-        payload.push((clamped + 10) as u8);
+    for band in state.bands.iter() {
+        payload.push((*band).clamp(-10, 10).wrapping_add(10) as u8);
     }
-    let clear_bass_clamped = state.clear_bass.clamp(-10, 10);
-    payload.push((clear_bass_clamped + 10) as u8);
 
     payload
 }
 
-/// Build physical WH-1000XM3 MDR v1 `EQEBB_SET_PARAM` (`0x58`) payload.
-/// Format: `[0x58, 0x00, preset_id, 0x06, clear_bass+10, band0+10, band1+10, band2+10, band3+10, band4+10]`
-pub fn build_v1_equalizer_set(state: &EqualizerState) -> Vec<u8> {
-    let v1_preset_id = match state.preset {
-        EqPreset::Off => 0x00,
-        EqPreset::Bright => 0x10,
-        EqPreset::Excited => 0x11,
-        EqPreset::Mellow => 0x12,
-        EqPreset::Relaxed => 0x13,
-        EqPreset::Vocal => 0x14,
-        EqPreset::TrebleBoost => 0x15,
-        EqPreset::BassBoost => 0x16,
-        EqPreset::Speech => 0x17,
-        EqPreset::Manual => 0xA0,
-        EqPreset::Custom1 => 0xA1,
-        EqPreset::Custom2 => 0xA2,
-    };
+/// Build MDR v1 Equalizer state inquiry (`0x56, 0x01`).
+pub fn build_v1_eq_query() -> Vec<u8> {
+    vec![opcodes::V1_EQEBB_GET, 0x01]
+}
 
-    let clear_bass = (state.clear_bass.clamp(-10, 10) + 10) as u8;
-    let mut payload = vec![
-        opcodes::V1_EQEBB_SET,
-        0x00,
-        v1_preset_id,
-        0x06, // 1 Clear Bass + 5 EQ bands
-        clear_bass,
-    ];
-    for band in state.bands {
-        payload.push((band.clamp(-10, 10) + 10) as u8);
+/// Build MDR v1 `EQEBB_SET_PARAM` (`0x58, 0x01, ...`) frames.
+///
+/// A named preset is a single 4-byte frame. Custom band values need the Manual
+/// slot selected first, so two frames are returned: select-slot, then
+/// `[0x58, 0x01, 0xFF, 0x06, bass, 400Hz, 1kHz, 2.5kHz, 6.3kHz, 16kHz]`.
+pub fn build_v1_equalizer_set(state: &EqualizerState) -> Vec<Vec<u8>> {
+    let code = eq_preset_code(state.preset);
+    // XM-Panel sends `58 01 <code> 00` for every factory preset *and* for the
+    // Custom 1 / Custom 2 slots (0xA1 / 0xA2): those bands live in the headphone
+    // EEPROM, so selecting the slot is enough. Only Manual carries inline bands.
+    if state.preset != EqPreset::Manual {
+        return vec![vec![opcodes::V1_EQEBB_SET, 0x01, code, 0x00]];
     }
-    payload
+    vec![
+        build_v1_eq_select_manual(),
+        build_v1_eq_write_bands(&state.bands),
+    ]
+}
+
+/// Parse MDR v1 / canonical equalizer response (`0x57`/`0x59`).
+/// Band values are present only when the reply carries the `0x06` band block.
+pub fn parse_equalizer_response(
+    payload: &[u8],
+) -> Result<(EqPreset, Option<[i8; 6]>), CommandError> {
+    if payload.len() < 3 {
+        return Err(CommandError::PayloadTooShort(
+            payload.first().copied().unwrap_or(opcodes::CMD_EQUALIZER),
+            payload.len(),
+        ));
+    }
+
+    match payload[0] {
+        opcodes::CMD_EQUALIZER => {
+            let preset = eq_preset_from_code(payload[2])
+                .ok_or(CommandError::InvalidParameter(format!(
+                    "unknown canonical EQ code {:#04x}",
+                    payload[2]
+                )))?;
+            Ok((preset, None))
+        }
+        opcodes::V1_EQEBB_RET | opcodes::V1_EQEBB_NOTIFY => {
+            let preset = eq_preset_from_code(payload[2])
+                .ok_or(CommandError::InvalidParameter(format!(
+                    "unknown v1 EQ code {:#04x}",
+                    payload[2]
+                )))?;
+            let bands = if payload.len() >= 10 && payload[3] == 0x06 {
+                let mut b = [0i8; 6];
+                for (i, slot) in b.iter_mut().enumerate() {
+                    *slot = (payload[4 + i] as i8 - 10).clamp(-10, 10);
+                }
+                Some(b)
+            } else {
+                None
+            };
+            Ok((preset, bands))
+        }
+        other => Err(CommandError::UnknownCommand(other)),
+    }
+}
+
+/// Build MDR v1 DSEE and Bluetooth-quality frames (`0xE6`/`0xE8` family).
+pub fn build_v1_dsee_query() -> Vec<u8> {
+    vec![opcodes::V1_AUDIO_GET, opcodes::SUB_DSEE]
+}
+
+pub fn build_v1_dsee_set(enabled: bool) -> Vec<u8> {
+    vec![
+        opcodes::V1_AUDIO_SET,
+        opcodes::SUB_DSEE,
+        0x00,
+        if enabled { 0x01 } else { 0x00 },
+    ]
+}
+
+pub fn build_v1_bluetooth_quality_query() -> Vec<u8> {
+    vec![opcodes::V1_AUDIO_GET, opcodes::SUB_BLUETOOTH_QUALITY]
+}
+
+/// `stable = true` is "Stable connection", `false` is "Sound quality".
+pub fn build_v1_bluetooth_quality_set(stable: bool) -> Vec<u8> {
+    vec![
+        opcodes::V1_AUDIO_SET,
+        opcodes::SUB_BLUETOOTH_QUALITY,
+        0x00,
+        if stable { 0x01 } else { 0x00 },
+    ]
+}
+
+/// Parse the grouped MDR v1 `0xE7`/`0xE9` audio responses (DSEE + quality).
+pub fn parse_audio_response(payload: &[u8]) -> Result<AudioSettings, CommandError> {
+    if payload.len() < 4 {
+        return Err(CommandError::PayloadTooShort(
+            payload.first().copied().unwrap_or(opcodes::V1_AUDIO_RET),
+            payload.len(),
+        ));
+    }
+    match payload[0] {
+        opcodes::V1_AUDIO_RET | opcodes::V1_AUDIO_NOTIFY => {
+            let value = payload[3] != 0;
+            match payload[1] {
+                opcodes::SUB_DSEE => Ok(AudioSettings {
+                    dsee: Some(value),
+                    stable_connection: None,
+                }),
+                opcodes::SUB_BLUETOOTH_QUALITY => Ok(AudioSettings {
+                    dsee: None,
+                    stable_connection: Some(value),
+                }),
+                other => Err(CommandError::UnknownCommand(other)),
+            }
+        }
+        other => Err(CommandError::UnknownCommand(other)),
+    }
+}
+
+/// Build MDR v1 touch-sensor inquiry / set frames.
+pub fn build_v1_touch_query() -> Vec<u8> {
+    vec![opcodes::V1_TOUCH_GET, opcodes::SUB_TOUCH]
+}
+
+/// Setting-type byte the XM3 echoes inside its `0xD7 D1` reply. A set frame that
+/// sends any other type is dropped silently (observed on firmware 4.06).
+pub const DEFAULT_V1_TOUCH_DESCRIPTOR: u8 = 0x02;
+
+pub fn build_v1_touch_set(enabled: bool) -> Vec<u8> {
+    build_v1_touch_set_with(enabled, None)
+}
+
+/// Build the touch-panel set frame, echoing the setting type the headset reported.
+pub fn build_v1_touch_set_with(enabled: bool, descriptor: Option<u8>) -> Vec<u8> {
+    vec![
+        opcodes::V1_TOUCH_SET,
+        opcodes::SUB_TOUCH,
+        descriptor.unwrap_or(DEFAULT_V1_TOUCH_DESCRIPTOR),
+        if enabled { 0x01 } else { 0x00 },
+    ]
+}
+
+/// `0xD7 D1 <setting_type> <value>`: byte 2 is the descriptor a set frame must echo.
+pub fn parse_touch_descriptor(payload: &[u8]) -> Option<u8> {
+    if payload.len() >= 3
+        && matches!(
+            payload[0],
+            opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY
+        )
+        && payload[1] == opcodes::SUB_TOUCH
+    {
+        Some(payload[2])
+    } else {
+        None
+    }
+}
+
+/// Parse MDR v1 `0xD7`/`0xD9` touch response (byte 3 is `1` when enabled).
+pub fn parse_touch_response(payload: &[u8]) -> Result<bool, CommandError> {
+    if payload.len() < 4 {
+        return Err(CommandError::PayloadTooShort(
+            payload.first().copied().unwrap_or(opcodes::V1_TOUCH_RET),
+            payload.len(),
+        ));
+    }
+    match payload[0] {
+        opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => {
+            if payload[1] != opcodes::SUB_TOUCH {
+                return Err(CommandError::UnknownCommand(payload[1]));
+            }
+            Ok(payload[3] != 0)
+        }
+        other => Err(CommandError::UnknownCommand(other)),
+    }
+}
+
+/// Build MDR v1 system-settings frames (`0xF6`/`0xF8` + sub-opcode).
+pub fn build_v1_pause_query() -> Vec<u8> {
+    vec![opcodes::V1_SYSTEM_GET, opcodes::SUB_PAUSE_WHEN_REMOVED]
+}
+
+pub fn build_v1_pause_set(enabled: bool) -> Vec<u8> {
+    vec![
+        opcodes::V1_SYSTEM_SET,
+        opcodes::SUB_PAUSE_WHEN_REMOVED,
+        0x00,
+        if enabled { 0x01 } else { 0x00 },
+    ]
+}
+
+pub fn build_v1_auto_off_query() -> Vec<u8> {
+    vec![opcodes::V1_SYSTEM_GET, opcodes::SUB_AUTO_POWER_OFF]
+}
+
+/// `enabled = true` turns the headphones off when they are removed (`0x10`),
+/// `false` keeps them on (`0x11`). MDR v1 has no minute-based timer.
+pub fn build_v1_auto_off_set(enabled: bool) -> Vec<u8> {
+    vec![
+        opcodes::V1_SYSTEM_SET,
+        opcodes::SUB_AUTO_POWER_OFF,
+        0x01,
+        if enabled { 0x10 } else { 0x11 },
+        0x00,
+    ]
+}
+
+pub fn build_v1_speak_to_chat_query() -> Vec<u8> {
+    vec![opcodes::V1_SYSTEM_GET, opcodes::SUB_SPEAK_TO_CHAT]
+}
+
+pub fn build_v1_speak_to_chat_set(enabled: bool) -> Vec<u8> {
+    vec![
+        opcodes::V1_SYSTEM_SET,
+        opcodes::SUB_SPEAK_TO_CHAT,
+        0x01,
+        if enabled { 0x01 } else { 0x00 },
+    ]
+}
+
+/// Parse the grouped MDR v1 `0xF7`/`0xF9` system responses.
+pub fn parse_system_response(payload: &[u8]) -> Result<SystemSettings, CommandError> {
+    if payload.len() < 4 {
+        return Err(CommandError::PayloadTooShort(
+            payload.first().copied().unwrap_or(opcodes::V1_SYSTEM_RET),
+            payload.len(),
+        ));
+    }
+    match payload[0] {
+        opcodes::V1_SYSTEM_RET | opcodes::V1_SYSTEM_NOTIFY => match payload[1] {
+            opcodes::SUB_PAUSE_WHEN_REMOVED => Ok(SystemSettings {
+                pause_when_removed: Some(payload[3] != 0),
+                ..Default::default()
+            }),
+            opcodes::SUB_AUTO_POWER_OFF => Ok(SystemSettings {
+                auto_power_off: Some(payload[3] == 0x10),
+                ..Default::default()
+            }),
+            opcodes::SUB_SPEAK_TO_CHAT => Ok(SystemSettings {
+                speak_to_chat: Some(payload[3] != 0),
+                ..Default::default()
+            }),
+            other => Err(CommandError::UnknownCommand(other)),
+        },
+        other => Err(CommandError::UnknownCommand(other)),
+    }
+}
+
+/// Build MDR v1 "turn the headphones off" command.
+pub fn build_v1_power_off() -> Vec<u8> {
+    vec![opcodes::V1_POWER_OFF, 0x00, 0x01]
 }
 
 #[cfg(test)]
@@ -275,66 +634,191 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_battery_response_parsing() {
-        let payload = vec![0x02, 0x01, 85, 0x00];
-        let info = parse_battery_response(&payload).unwrap();
-        assert_eq!(info.percentage, 85);
-        assert!(!info.charging);
-
-        let charging_payload = vec![0x02, 0x01, 100, 0x01];
-        let charging_info = parse_battery_response(&charging_payload).unwrap();
-        assert_eq!(charging_info.percentage, 100);
-        assert!(charging_info.charging);
-
-        // V1 hardware response
-        let v1_payload = vec![0x13, 0x00, 70, 0x01];
-        let v1_info = parse_battery_response(&v1_payload).unwrap();
-        assert_eq!(v1_info.percentage, 70);
-        assert!(v1_info.charging);
+    fn canonical_battery_parse() {
+        let b = parse_battery_response(&[0x02, 0x01, 72, 0x01]).unwrap();
+        assert_eq!(b.percentage, 72);
+        assert!(b.charging);
     }
 
     #[test]
-    fn test_anc_set_and_parse_roundtrip() {
-        let anc_on = AncMode::NoiseCanceling;
-        let bytes = build_anc_set(&anc_on);
-        assert_eq!(bytes, vec![0x08, 0x01, 0x01, 0x00, 0x00]);
+    fn v1_battery_parse() {
+        let b = parse_battery_response(&[0x11, 0x00, 100, 0x00]).unwrap();
+        assert_eq!(b.percentage, 100);
+        assert!(!b.charging);
+        let b = parse_battery_response(&[0x13, 0x00, 45, 0x01]).unwrap();
+        assert_eq!(b.percentage, 45);
+        assert!(b.charging);
+    }
 
-        let parsed = parse_anc_response(&bytes).unwrap();
-        assert_eq!(parsed, AncMode::NoiseCanceling);
+    #[test]
+    fn canonical_anc_roundtrip() {
+        let bytes = build_anc_set(&AncMode::NoiseCanceling);
+        assert_eq!(bytes, vec![0x08, 0x01, 0x01, 0x00, 0x00]);
+        assert_eq!(
+            parse_anc_response(&bytes).unwrap(),
+            AncMode::NoiseCanceling
+        );
 
         let ambient = AncMode::AmbientSound {
             level: 14,
             focus_on_voice: true,
         };
-        let ambient_bytes = build_anc_set(&ambient);
-        assert_eq!(ambient_bytes, vec![0x08, 0x01, 0x02, 14, 0x01]);
-
-        let parsed_ambient = parse_anc_response(&ambient_bytes).unwrap();
-        assert_eq!(parsed_ambient, ambient);
-
-        // V1 hardware NCASM roundtrip
-        let v1_bytes = build_v1_ncasm_set(&ambient);
-        let parsed_v1 = parse_anc_response(&v1_bytes).unwrap();
-        assert_eq!(parsed_v1, ambient);
+        assert_eq!(build_anc_set(&ambient), vec![0x08, 0x01, 0x02, 14, 0x01]);
+        assert_eq!(parse_anc_response(&build_anc_set(&ambient)).unwrap(), ambient);
     }
 
     #[test]
-    fn test_equalizer_set_encoding() {
+    fn v1_anc_frames_and_parse() {
+        assert_eq!(
+            build_v1_ncasm_set(&AncMode::Off),
+            vec![0x68, 0x02, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00]
+        );
+        assert_eq!(
+            build_v1_ncasm_set(&AncMode::NoiseCanceling),
+            vec![0x68, 0x02, 0x11, 0x02, 0x01, 0x01, 0x00, 0x00]
+        );
+        assert_eq!(
+            build_v1_ncasm_set(&AncMode::AmbientSound {
+                level: 12,
+                focus_on_voice: true,
+            }),
+            vec![0x68, 0x02, 0x11, 0x02, 0x00, 0x01, 0x01, 0x0c]
+        );
+
+        // Frames captured from a WH-1000XM3 `0x66 0x02` inquiry.
+        assert_eq!(
+            parse_anc_response(&[0x67, 0x02, 0x01, 0x02, 0x02, 0x01, 0x00, 0x00]).unwrap(),
+            AncMode::NoiseCanceling
+        );
+        assert_eq!(
+            parse_anc_response(&[0x67, 0x02, 0x00, 0x02, 0x02, 0x01, 0x00, 0x00]).unwrap(),
+            AncMode::Off
+        );
+        assert_eq!(
+            parse_anc_response(&[0x67, 0x02, 0x01, 0x02, 0x00, 0x01, 0x01, 12]).unwrap(),
+            AncMode::AmbientSound {
+                level: 12,
+                focus_on_voice: true
+            }
+        );
+    }
+
+    #[test]
+    fn v1_equalizer_frames() {
+        let preset = build_v1_equalizer_set(&EqualizerState {
+            preset: EqPreset::Vocal,
+            bands: [0; 6],
+        });
+        assert_eq!(preset, vec![vec![0x58, 0x01, 0x14, 0x00]]);
+
+        let custom = build_v1_equalizer_set(&EqualizerState {
+            preset: EqPreset::Manual,
+            bands: [5, 0, 0, 1, 2, 9],
+        });
+        assert_eq!(custom.len(), 2);
+        assert_eq!(custom[0], vec![0x58, 0x01, 0xA0, 0x00]);
+        assert_eq!(
+            custom[1],
+            vec![0x58, 0x01, 0xFF, 0x06, 15, 10, 10, 11, 12, 19]
+        );
+    }
+
+    #[test]
+    fn v1_equalizer_parse() {
+        // Frame captured from a WH-1000XM3 `0x56 0x01` inquiry.
+        let (preset, bands) =
+            parse_equalizer_response(&[0x57, 0x01, 0xA2, 0x06, 15, 10, 10, 11, 12, 19]).unwrap();
+        assert_eq!(preset, EqPreset::Custom2);
+        assert_eq!(bands, Some([5, 0, 0, 1, 2, 9]));
+    }
+
+    #[test]
+    fn canonical_equalizer_encoding() {
         let eq = EqualizerState {
             preset: EqPreset::Excited,
-            bands: [-2, 0, 3, 5, 2],
-            clear_bass: 4,
+            bands: [-2, 0, 3, 5, 2, 4],
         };
         let bytes = build_equalizer_set(&eq);
-        assert_eq!(bytes[0], 0x04);
-        assert_eq!(bytes[1], 0x01);
-        assert_eq!(bytes[2], 0x02); // Excited preset
-        assert_eq!(&bytes[3..8], &[8, 10, 13, 15, 12]);
-        assert_eq!(bytes[8], 14);
+        assert_eq!(&bytes[..3], &[0x04, 0x01, 0x02]);
+        assert_eq!(&bytes[3..9], &[8, 10, 13, 15, 12, 14]);
+    }
 
-        let v1_eq = build_v1_equalizer_set(&eq);
-        assert_eq!(v1_eq[0], 0x58);
-        assert_eq!(v1_eq[2], 0x11); // V1 Excited
-        assert_eq!(v1_eq[4], 14); // Clear Bass +4 -> 14
+    #[test]
+    fn v1_system_and_audio_parse() {
+        // Frames captured from a WH-1000XM3 `0xF6` / `0xE6` / `0xD6` inquiries.
+        assert_eq!(
+            parse_system_response(&[0xF7, 0x03, 0x00, 0x01])
+                .unwrap()
+                .pause_when_removed,
+            Some(true)
+        );
+        assert_eq!(
+            parse_system_response(&[0xF7, 0x04, 0x01, 0x00, 0x00])
+                .unwrap()
+                .auto_power_off,
+            Some(false)
+        );
+        assert_eq!(
+            parse_system_response(&[0xF7, 0x05, 0x01, 0x00])
+                .unwrap()
+                .speak_to_chat,
+            Some(false)
+        );
+        assert_eq!(parse_audio_response(&[0xE7, 0x02, 0x00, 0x00]).unwrap().dsee, Some(false));
+        assert_eq!(
+            parse_audio_response(&[0xE7, 0x01, 0x00, 0x00]).unwrap().stable_connection,
+            Some(false)
+        );
+        assert!(parse_touch_response(&[0xD7, 0xD1, 0x02, 0x01]).unwrap());
+        // The XM3 declares setting type 0x02 for the touch panel; a set frame that
+        // sends 0x01 is ignored by the firmware, so the reply type must be echoed.
+        assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1, 0x02, 0x01]), Some(0x02));
+        assert_eq!(parse_touch_descriptor(&[0x08, 0x01, 0x02]), None);
+        assert_eq!(
+            build_v1_touch_set_with(false, Some(0x02)),
+            vec![0xD8, 0xD1, 0x02, 0x00]
+        );
+        assert_eq!(build_v1_touch_set(true), vec![0xD8, 0xD1, 0x02, 0x01]);
+    }
+
+    #[test]
+    fn v1_anc_write_echoes_the_reported_descriptors() {
+        // Frames captured from a WH-1000XM3: descriptors are reply bytes 3 and 5.
+        let xm3_ambient = [0x69u8, 0x02, 0x01, 0x02, 0x00, 0x01, 0x00, 05];
+        assert_eq!(
+            parse_anc_descriptor(&xm3_ambient),
+            Some(AncDescriptor {
+                nc_setting_type: 0x02,
+                asm_setting_type: 0x01
+            })
+        );
+        assert_eq!(
+            build_v1_ncasm_set_with(
+                &AncMode::AmbientSound {
+                    level: 5,
+                    focus_on_voice: false
+                },
+                parse_anc_descriptor(&xm3_ambient)
+            ),
+            vec![0x68, 0x02, 0x11, 0x02, 0x00, 0x01, 0x00, 0x05]
+        );
+
+        // A headset declaring other descriptors must get exactly those bytes back.
+        let other = [0x67u8, 0x02, 0x01, 0x03, 0x02, 0x02, 0x00, 0x00];
+        assert_eq!(
+            build_v1_ncasm_set_with(
+                &AncMode::NoiseCanceling,
+                parse_anc_descriptor(&other)
+            ),
+            vec![0x68, 0x02, 0x11, 0x03, 0x01, 0x02, 0x00, 0x00]
+        );
+
+        // With no reply yet the command is byte-identical to the XM3 defaults.
+        assert_eq!(
+            build_v1_ncasm_set(&AncMode::Off),
+            vec![0x68, 0x02, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00]
+        );
+        // Canonical replies carry no descriptors.
+        assert_eq!(parse_anc_descriptor(&[0x08, 0x01, 0x01]), None);
     }
 }

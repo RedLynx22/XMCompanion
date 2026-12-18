@@ -1,7 +1,11 @@
 use crate::commands::{self, opcodes};
-use crate::models::{AncMode, BatteryInfo, DeviceSettings, EqualizerState, HeadphoneModel};
-use crate::protocol::MdrFrame;
+use crate::models::{
+    AncDescriptor, AncMode, BatteryInfo, DeviceSettings, EqualizerState, HeadphoneModel,
+    ProtocolVersion,
+};
+use crate::protocol::{DATA_TYPE_ACK, MdrFrame};
 use serde::{Deserialize, Serialize};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConnectionStatus {
@@ -12,16 +16,82 @@ pub enum ConnectionStatus {
     Degraded(String),
 }
 
+/// Which features the headset actually answers.
+///
+/// `None` means the inquiry is still pending; `Some(false)` means the headset
+/// stayed silent (or is on a protocol generation without that command), which the
+/// UI uses to hide the control instead of showing a fake toggle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct Capabilities {
+    pub handshake: Option<bool>,
+    pub battery: Option<bool>,
+    pub anc: Option<bool>,
+    pub equalizer: Option<bool>,
+    /// Reply carried the six band values (custom EQ editable).
+    pub eq_bands: Option<bool>,
+    pub dsee: Option<bool>,
+    pub bluetooth_quality: Option<bool>,
+    pub touch: Option<bool>,
+    pub pause_when_removed: Option<bool>,
+    pub auto_power_off: Option<bool>,
+    pub speak_to_chat: Option<bool>,
+    /// Single-NC wind reduction exists only on MDR v2 (WH-1000XM5 and later).
+    pub wind_reduction: Option<bool>,
+}
+
+impl Capabilities {
+    pub fn is_supported(&self, feature: &str) -> bool {
+        match feature {
+            "battery" => self.battery == Some(true),
+            "anc" => self.anc == Some(true),
+            "equalizer" => self.equalizer == Some(true),
+            "eq_bands" => self.eq_bands == Some(true),
+            "dsee" => self.dsee == Some(true),
+            "bluetooth_quality" => self.bluetooth_quality == Some(true),
+            "touch" => self.touch == Some(true),
+            "pause_when_removed" => self.pause_when_removed == Some(true),
+            "auto_power_off" => self.auto_power_off == Some(true),
+            "speak_to_chat" => self.speak_to_chat == Some(true),
+            "wind_reduction" => self.wind_reduction == Some(true),
+            _ => false,
+        }
+    }
+
+    pub fn is_pending(&self, feature: &str) -> bool {
+        let value = match feature {
+            "battery" => self.battery,
+            "anc" => self.anc,
+            "equalizer" => self.equalizer,
+            "eq_bands" => self.eq_bands,
+            "dsee" => self.dsee,
+            "bluetooth_quality" => self.bluetooth_quality,
+            "touch" => self.touch,
+            "pause_when_removed" => self.pause_when_removed,
+            "auto_power_off" => self.auto_power_off,
+            "speak_to_chat" => self.speak_to_chat,
+            "wind_reduction" => self.wind_reduction,
+            _ => Some(false),
+        };
+        value.is_none()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadphoneState {
     pub status: ConnectionStatus,
     pub model: Option<HeadphoneModel>,
+    pub protocol: Option<ProtocolVersion>,
     pub device_name: Option<String>,
     pub mac_address: Option<String>,
     pub battery: BatteryInfo,
     pub anc: AncMode,
+    /// NC/ASM descriptors as last reported by the headset; writes echo them.
+    pub anc_descriptor: Option<AncDescriptor>,
+    /// Setting type the headset reports for the earcup touch panel; set frames echo it.
+    pub touch_descriptor: Option<u8>,
     pub equalizer: EqualizerState,
     pub settings: DeviceSettings,
+    pub capabilities: Capabilities,
 }
 
 impl Default for HeadphoneState {
@@ -29,61 +99,328 @@ impl Default for HeadphoneState {
         Self {
             status: ConnectionStatus::Disconnected,
             model: None,
+            protocol: None,
             device_name: None,
             mac_address: None,
             battery: BatteryInfo::default(),
             anc: AncMode::default(),
+            anc_descriptor: None,
+            touch_descriptor: None,
             equalizer: EqualizerState::default(),
             settings: DeviceSettings::default(),
+            capabilities: Capabilities::default(),
+        }
+    }
+}
+
+impl HeadphoneState {
+    /// Reset everything except the device identity, so a reconnect starts from
+    /// what the headset reports instead of the previous session's values.
+    pub fn reset_for_reconnect(&mut self) {
+        self.status = ConnectionStatus::Connecting;
+        self.battery = BatteryInfo::default();
+        self.anc_descriptor = None;
+        self.touch_descriptor = None;
+        self.capabilities = Capabilities::default();
+    }
+
+    /// Human-readable battery line; never invents a level before the headset answers.
+    pub fn battery_line(&self) -> String {
+        if self.battery.reported {
+            let charging = if self.battery.charging { " charging" } else { "" };
+            format!("Battery:     {}%{}", self.battery.percentage, charging)
+        } else {
+            "Battery:     no reply from the headset".to_string()
+        }
+    }
+
+    /// Connection status without the battery: the tray tooltip and the menu header add
+    /// the battery themselves, and Windows repeats the tooltip in the hover flyout.
+    pub fn connection_label(&self) -> String {
+        match &self.status {
+            ConnectionStatus::Disconnected => "Disconnected".to_string(),
+            ConnectionStatus::Connecting => "Connecting…".to_string(),
+            ConnectionStatus::Handshaking => "Handshaking…".to_string(),
+            ConnectionStatus::Connected => "Connected".to_string(),
+            ConnectionStatus::Degraded(reason) => format!("Degraded: {reason}"),
+        }
+    }
+
+    pub fn status_label(&self) -> String {
+        match &self.status {
+            ConnectionStatus::Disconnected => "Disconnected".to_string(),
+            ConnectionStatus::Connecting => "Connecting…".to_string(),
+            ConnectionStatus::Handshaking => "Handshaking…".to_string(),
+            ConnectionStatus::Connected => {
+                if self.battery.reported {
+                    format!("Connected • {}%", self.battery.percentage)
+                } else {
+                    "Connected".to_string()
+                }
+            }
+            ConnectionStatus::Degraded(reason) => format!("Degraded: {reason}"),
         }
     }
 }
 
 pub struct StateMachine {
     pub state: HeadphoneState,
-    seq_counter: u8,
+    seq: u8,
+    /// Inquiries waiting for an answer, with the instant they stop counting as
+    /// "pending" and become unsupported.
+    pending: Vec<(&'static str, Instant)>,
 }
+
+const INQUIRY_TIMEOUT: Duration = Duration::from_secs(4);
 
 impl StateMachine {
     pub fn new() -> Self {
         Self {
             state: HeadphoneState::default(),
-            seq_counter: 0,
+            seq: 0,
+            pending: Vec::new(),
         }
     }
 
     pub fn next_seq(&mut self) -> u8 {
-        let seq = self.seq_counter;
-        self.seq_counter = self.seq_counter.wrapping_add(1);
+        let seq = self.seq;
+        self.seq = self.seq.wrapping_add(1);
         seq
     }
 
-    /// Process incoming parsed MDR frame and update state accordingly.
-    pub fn handle_incoming_frame(&mut self, frame: &MdrFrame) -> Result<(), String> {
+    pub fn current_seq(&self) -> u8 {
+        self.seq
+    }
+
+    /// The headset dictates the sequence number used by the next frame: every ACK
+    /// carries the value the following command must use.
+    pub fn adopt_seq(&mut self, seq: u8) {
+        self.seq = seq;
+    }
+
+    pub fn ack_seq(&self) -> u8 {
+        self.seq.wrapping_sub(1)
+    }
+
+    /// Register an inquiry so its capability flips to unsupported if the headset
+    /// never answers.
+    pub fn expect(&mut self, feature: &'static str) {
+        if self.state.capabilities.is_supported(feature) {
+            return;
+        }
+        self.pending.retain(|(f, _)| *f != feature);
+        self.pending.push((feature, Instant::now() + INQUIRY_TIMEOUT));
+    }
+
+    pub fn mark_supported(&mut self, feature: &'static str) {
+        self.pending.retain(|(f, _)| *f != feature);
+        let caps = &mut self.state.capabilities;
+        match feature {
+            "handshake" => caps.handshake = Some(true),
+            "battery" => caps.battery = Some(true),
+            "anc" => caps.anc = Some(true),
+            "equalizer" => caps.equalizer = Some(true),
+            "eq_bands" => caps.eq_bands = Some(true),
+            "dsee" => caps.dsee = Some(true),
+            "bluetooth_quality" => caps.bluetooth_quality = Some(true),
+            "touch" => caps.touch = Some(true),
+            "pause_when_removed" => caps.pause_when_removed = Some(true),
+            "auto_power_off" => caps.auto_power_off = Some(true),
+            "speak_to_chat" => caps.speak_to_chat = Some(true),
+            "wind_reduction" => caps.wind_reduction = Some(true),
+            _ => {}
+        }
+    }
+
+    /// Flip inquiries that timed out to unsupported and drop them.
+    pub fn expire_pending(&mut self) {
+        let now = Instant::now();
+        let expired: Vec<&'static str> = self
+            .pending
+            .iter()
+            .filter(|(_, deadline)| *deadline <= now)
+            .map(|(feature, _)| *feature)
+            .collect();
+        self.pending.retain(|(_, deadline)| *deadline > now);
+        for feature in expired {
+            let caps = &mut self.state.capabilities;
+            match feature {
+                "handshake" => caps.handshake = Some(false),
+                "battery" => caps.battery = Some(false),
+                "anc" => caps.anc = Some(false),
+                "equalizer" => caps.equalizer = Some(false),
+                "eq_bands" => caps.eq_bands = Some(false),
+                "dsee" => caps.dsee = Some(false),
+                "bluetooth_quality" => caps.bluetooth_quality = Some(false),
+                "touch" => caps.touch = Some(false),
+                "pause_when_removed" => caps.pause_when_removed = Some(false),
+                "auto_power_off" => caps.auto_power_off = Some(false),
+                "speak_to_chat" => caps.speak_to_chat = Some(false),
+                "wind_reduction" => caps.wind_reduction = Some(false),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    /// True when the headset acknowledged the handshake, i.e. the control channel
+    /// is usable.
+    pub fn channel_alive(&self) -> bool {
+        self.state.capabilities.handshake == Some(true)
+    }
+
+    /// The v1 handshake (`00 00`). Nothing else is answered before it, so it is
+    /// always sent first and on its own.
+    pub fn build_handshake_frame(&mut self) -> Vec<u8> {
+        self.expect("handshake");
+        commands::build_handshake_query()
+    }
+
+    /// One inquiry per feature, so the UI learns what this headset supports.
+    pub fn build_query_frames(&mut self) -> Vec<Vec<u8>> {
+        let inquiries: [(&'static str, Vec<u8>); 8] = [
+            ("battery", commands::build_v1_battery_query()),
+            ("anc", commands::build_v1_nc_query()),
+            ("equalizer", commands::build_v1_eq_query()),
+            ("dsee", commands::build_v1_dsee_query()),
+            (
+                "bluetooth_quality",
+                commands::build_v1_bluetooth_quality_query(),
+            ),
+            ("touch", commands::build_v1_touch_query()),
+            ("pause_when_removed", commands::build_v1_pause_query()),
+            ("auto_power_off", commands::build_v1_auto_off_query()),
+        ];
+
+        let mut frames = Vec::with_capacity(inquiries.len() + 1);
+        for (feature, payload) in inquiries {
+            self.expect(feature);
+            frames.push(payload);
+        }
+
+        self.expect("speak_to_chat");
+        frames.push(commands::build_v1_speak_to_chat_query());
+
+        // Wind reduction is a v2-only command: on MDR v1 hardware it never answers.
+        if self.state.protocol == Some(ProtocolVersion::V2) {
+            self.state.capabilities.wind_reduction = None;
+        } else {
+            self.state.capabilities.wind_reduction = Some(false);
+        }
+
+        frames
+    }
+
+    /// MDR v1 command sequence sent right after the control channel opens:
+    /// handshake first (nothing else is answered before it), then one inquiry per
+    /// feature so the UI knows what this headset supports.
+    pub fn build_bootstrap_frames(&mut self) -> Vec<Vec<u8>> {
+        let mut frames: Vec<Vec<u8>> = vec![self.build_handshake_frame()];
+        frames.extend(self.build_query_frames());
+        frames
+    }
+
+    /// Process an incoming parsed MDR frame and update state accordingly.
+    /// Returns `true` when the frame carried live state worth pushing to the UI.
+    pub fn handle_incoming_frame(&mut self, frame: &MdrFrame) -> Result<bool, String> {
+        if frame.start_byte == DATA_TYPE_ACK {
+            self.adopt_seq(frame.seq_no);
+            return Ok(false);
+        }
+
         if frame.payload.is_empty() {
             return Err("Empty payload in MDR frame".to_string());
         }
 
         let cmd = frame.payload[0];
         match cmd {
+            opcodes::CMD_HANDSHAKE_RET => {
+                self.mark_supported("handshake");
+                if self.state.protocol.is_none() {
+                    self.state.protocol = Some(ProtocolVersion::V1);
+                }
+                if self.state.status != ConnectionStatus::Connected {
+                    self.state.status = ConnectionStatus::Connected;
+                }
+            }
             opcodes::CMD_BATTERY | opcodes::V1_BATTERY_RET | opcodes::V1_BATTERY_NOTIFY => {
                 if let Ok(battery) = commands::parse_battery_response(&frame.payload) {
-                    self.state.battery = battery;
+                    self.state.battery = BatteryInfo {
+                        reported: true,
+                        ..battery
+                    };
+                    self.mark_supported("battery");
                 }
             }
             opcodes::CMD_NOISE_CANCELING
             | opcodes::V1_NCASM_RET
-            | opcodes::V1_NCASM_SET
             | opcodes::V1_NCASM_NOTIFY => {
+                if let Some(descriptor) = commands::parse_anc_descriptor(&frame.payload) {
+                    self.state.anc_descriptor = Some(descriptor);
+                }
                 if let Ok(anc) = commands::parse_anc_response(&frame.payload) {
                     self.state.anc = anc;
+                    self.mark_supported("anc");
+                }
+            }
+            opcodes::CMD_EQUALIZER | opcodes::V1_EQEBB_RET | opcodes::V1_EQEBB_NOTIFY => {
+                if let Ok((preset, bands)) = commands::parse_equalizer_response(&frame.payload) {
+                    match bands {
+                        Some(bands) => {
+                            self.state.equalizer = EqualizerState { preset, bands };
+                            self.mark_supported("eq_bands");
+                        }
+                        None => self.state.equalizer.preset = preset,
+                    }
+                    self.mark_supported("equalizer");
+                }
+            }
+            opcodes::V1_AUDIO_RET | opcodes::V1_AUDIO_NOTIFY => {
+                if let Ok(audio) = commands::parse_audio_response(&frame.payload) {
+                    if let Some(dsee) = audio.dsee {
+                        self.state.settings.audio.dsee = Some(dsee);
+                        self.mark_supported("dsee");
+                    }
+                    if let Some(stable) = audio.stable_connection {
+                        self.state.settings.audio.stable_connection = Some(stable);
+                        self.mark_supported("bluetooth_quality");
+                    }
+                }
+            }
+            opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => {
+                if let Some(descriptor) = commands::parse_touch_descriptor(&frame.payload) {
+                    self.state.touch_descriptor = Some(descriptor);
+                }
+                if let Ok(enabled) = commands::parse_touch_response(&frame.payload) {
+                    self.state.settings.touch_sensor_enabled = enabled;
+                    self.mark_supported("touch");
+                }
+            }
+            opcodes::V1_SYSTEM_RET | opcodes::V1_SYSTEM_NOTIFY => {
+                if let Ok(system) = commands::parse_system_response(&frame.payload) {
+                    if let Some(pause) = system.pause_when_removed {
+                        self.state.settings.pause_when_removed = pause;
+                        self.mark_supported("pause_when_removed");
+                    }
+                    if let Some(auto_off) = system.auto_power_off {
+                        self.state.settings.auto_power_off = auto_off;
+                        self.mark_supported("auto_power_off");
+                    }
+                    if let Some(stc) = system.speak_to_chat {
+                        self.state.settings.speak_to_chat = stc;
+                        self.mark_supported("speak_to_chat");
+                    }
                 }
             }
             _ => {
-                // Ignore unrecognized command bytes gracefully
+                // Unknown opcodes are ignored: the headset answers more commands
+                // than this app drives.
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Create an outgoing MDR frame for setting ANC mode (canonical).
@@ -94,12 +431,20 @@ impl StateMachine {
         MdrFrame::new(seq, payload)
     }
 
-    /// Create an outgoing WH-1000XM3 MDR v1 hardware frame for setting ANC/ASM mode.
+    /// Create an outgoing MDR v1 frame for setting ANC/ASM mode.
     pub fn set_v1_anc(&mut self, mode: AncMode) -> MdrFrame {
         self.state.anc = mode.clone();
-        let payload = commands::build_v1_ncasm_set(&mode);
+        let payload = commands::build_v1_ncasm_set_with(&mode, self.state.anc_descriptor);
         let seq = self.next_seq();
         MdrFrame::new(seq, payload)
+    }
+
+    /// Payload for setting the earcup touch panel, echoing the reported setting type.
+    pub fn set_v1_touch(&mut self, enabled: bool) -> Vec<u8> {
+        let payload =
+            commands::build_v1_touch_set_with(enabled, self.state.touch_descriptor);
+        self.state.settings.touch_sensor_enabled = enabled;
+        payload
     }
 
     /// Create an outgoing MDR frame for setting Equalizer state (canonical).
@@ -110,10 +455,21 @@ impl StateMachine {
         MdrFrame::new(seq, payload)
     }
 
-    /// Create an outgoing WH-1000XM3 MDR v1 hardware frame for setting Equalizer state.
-    pub fn set_v1_equalizer(&mut self, eq: EqualizerState) -> MdrFrame {
+    /// Create the MDR v1 frames that apply an equalizer state. Custom band values
+    /// need two frames (select the Manual slot, then write the bands).
+    pub fn set_v1_equalizer(&mut self, eq: EqualizerState) -> Vec<MdrFrame> {
         self.state.equalizer = eq.clone();
-        let payload = commands::build_v1_equalizer_set(&eq);
+        commands::build_v1_equalizer_set(&eq)
+            .into_iter()
+            .map(|payload| {
+                let seq = self.next_seq();
+                MdrFrame::new(seq, payload)
+            })
+            .collect()
+    }
+
+    /// Build an outgoing v1 SET frame for one of the grouped command families.
+    pub fn build_v1_set(&mut self, payload: Vec<u8>) -> MdrFrame {
         let seq = self.next_seq();
         MdrFrame::new(seq, payload)
     }
@@ -128,9 +484,21 @@ impl Default for StateMachine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::EqPreset;
 
     #[test]
-    fn test_state_machine_anc_transition() {
+    fn tray_connection_label_has_no_battery() {
+        let mut sm = StateMachine::new();
+        sm.state.status = ConnectionStatus::Connected;
+        sm.state.battery.reported = true;
+        sm.state.battery.percentage = 83;
+        assert_eq!(sm.state.connection_label(), "Connected");
+        assert!(sm.state.status_label().contains("83%"));
+        assert!(!sm.state.connection_label().contains('%'));
+    }
+
+    #[test]
+    fn canonical_anc_transition() {
         let mut sm = StateMachine::new();
         assert_eq!(sm.state.anc, AncMode::NoiseCanceling);
 
@@ -140,12 +508,143 @@ mod tests {
     }
 
     #[test]
-    fn test_incoming_battery_notification() {
+    fn canonical_battery_notification() {
         let mut sm = StateMachine::new();
         let frame = MdrFrame::new(1, vec![0x02, 0x01, 72, 0x01]);
         sm.handle_incoming_frame(&frame).unwrap();
 
         assert_eq!(sm.state.battery.percentage, 72);
         assert!(sm.state.battery.charging);
+        assert!(sm.state.battery.reported);
+        assert!(sm.state.capabilities.battery == Some(true));
+    }
+
+    #[test]
+    fn handshake_opens_the_session() {
+        let mut sm = StateMachine::new();
+        sm.expect("handshake");
+        assert!(!sm.channel_alive());
+
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0x01, 0x00, 0x40, 0x10]))
+            .unwrap();
+        assert!(sm.channel_alive());
+        assert_eq!(sm.state.status, ConnectionStatus::Connected);
+        assert_eq!(sm.state.protocol, Some(ProtocolVersion::V1));
+    }
+
+    #[test]
+    fn ack_rewrites_the_next_sequence() {
+        let mut sm = StateMachine::new();
+        assert_eq!(sm.next_seq(), 0);
+        sm.handle_incoming_frame(&MdrFrame::new_ack(7)).unwrap();
+        assert_eq!(sm.current_seq(), 7);
+    }
+
+    #[test]
+    fn v1_frames_update_state_and_capabilities() {
+        let mut sm = StateMachine::new();
+
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0x11, 0x00, 100, 0x00]))
+            .unwrap();
+        assert_eq!(sm.state.battery.percentage, 100);
+        assert!(sm.state.capabilities.battery == Some(true));
+
+        sm.handle_incoming_frame(&MdrFrame::new(
+            1,
+            vec![0x67, 0x02, 0x01, 0x02, 0x02, 0x01, 0x00, 0x00],
+        ))
+        .unwrap();
+        assert_eq!(sm.state.anc, AncMode::NoiseCanceling);
+        assert!(sm.state.capabilities.anc == Some(true));
+
+        sm.handle_incoming_frame(&MdrFrame::new(
+            1,
+            vec![0x57, 0x01, 0xA2, 0x06, 15, 10, 10, 11, 12, 19],
+        ))
+        .unwrap();
+        assert_eq!(sm.state.equalizer.preset, EqPreset::Custom2);
+        assert_eq!(sm.state.equalizer.bands, [5, 0, 0, 1, 2, 9]);
+        assert!(sm.state.capabilities.eq_bands == Some(true));
+
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xE7, 0x02, 0x00, 0x00]))
+            .unwrap();
+        assert_eq!(sm.state.settings.audio.dsee, Some(false));
+        assert!(sm.state.capabilities.dsee == Some(true));
+
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xD7, 0xD1, 0x02, 0x01]))
+            .unwrap();
+        assert!(sm.state.settings.touch_sensor_enabled);
+        assert!(sm.state.capabilities.touch == Some(true));
+
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xF7, 0x05, 0x01, 0x00]))
+            .unwrap();
+        assert!(!sm.state.settings.speak_to_chat);
+    }
+
+    #[test]
+    fn silence_flips_a_capability_unsupported() {
+        let mut sm = StateMachine::new();
+        sm.expect("wind_reduction");
+        assert!(sm.state.capabilities.is_pending("wind_reduction"));
+
+        // Force the deadline to elapse by rewinding the pending entry.
+        sm.pending[0].1 = Instant::now() - Duration::from_millis(1);
+        sm.expire_pending();
+        assert!(!sm.state.capabilities.is_supported("wind_reduction"));
+        assert!(!sm.state.capabilities.is_pending("wind_reduction"));
+    }
+
+    #[test]
+    fn bootstrap_starts_with_the_handshake() {
+        let mut sm = StateMachine::new();
+        sm.state.model = Some(HeadphoneModel::Wh1000Xm3);
+        sm.state.protocol = Some(ProtocolVersion::V1);
+        let frames = sm.build_bootstrap_frames();
+        assert_eq!(frames[0], vec![0x00, 0x00]);
+        assert_eq!(frames[1], vec![0x10, 0x00]);
+        assert_eq!(frames.len(), 10);
+        assert_eq!(sm.state.capabilities.wind_reduction, Some(false));
+        assert!(sm.has_pending());
+    }
+
+    #[test]
+    fn v1_anc_write_reuses_the_descriptors_the_headset_reported() {
+        let mut sm = StateMachine::new();
+        sm.handle_incoming_frame(&MdrFrame::new(
+            1,
+            vec![0x67, 0x02, 0x01, 0x03, 0x02, 0x02, 0x00, 0x00],
+        ))
+        .unwrap();
+        assert_eq!(
+            sm.state.anc_descriptor,
+            Some(AncDescriptor {
+                nc_setting_type: 0x03,
+                asm_setting_type: 0x02
+            })
+        );
+
+        let frame = sm.set_v1_anc(AncMode::Off);
+        assert_eq!(frame.payload, vec![0x68, 0x02, 0x00, 0x03, 0x00, 0x02, 0x00, 0x00]);
+
+        // A reconnect must not keep descriptors from the previous session.
+        sm.state.reset_for_reconnect();
+        assert_eq!(sm.state.anc_descriptor, None);
+        assert_eq!(
+            sm.set_v1_anc(AncMode::NoiseCanceling).payload,
+            vec![0x68, 0x02, 0x11, 0x02, 0x01, 0x01, 0x00, 0x00]
+        );
+    }
+
+    #[test]
+    fn touch_set_echoes_the_setting_type_the_headset_reports() {
+        let mut sm = StateMachine::new();
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xD7, 0xD1, 0x02, 0x01]))
+            .unwrap();
+        assert_eq!(sm.state.touch_descriptor, Some(0x02));
+        assert_eq!(sm.set_v1_touch(false), vec![0xD8, 0xD1, 0x02, 0x00]);
+
+        sm.state.reset_for_reconnect();
+        assert_eq!(sm.state.touch_descriptor, None);
+        assert_eq!(sm.set_v1_touch(true), vec![0xD8, 0xD1, 0x02, 0x01]);
     }
 }

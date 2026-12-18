@@ -37,8 +37,7 @@ impl Default for AppConfig {
                     anc: AncMode::NoiseCanceling,
                     equalizer: EqualizerState {
                         preset: EqPreset::Excited,
-                        bands: [-1, 2, 4, 3, 1],
-                        clear_bass: 3,
+                        bands: [3, -1, 2, 4, 3, 1],
                     },
                 },
                 SoundProfile {
@@ -49,8 +48,7 @@ impl Default for AppConfig {
                     },
                     equalizer: EqualizerState {
                         preset: EqPreset::Vocal,
-                        bands: [-2, 3, 5, 2, -1],
-                        clear_bass: -1,
+                        bands: [-1, -2, 3, 5, 2, -1],
                     },
                 },
                 SoundProfile {
@@ -58,8 +56,7 @@ impl Default for AppConfig {
                     anc: AncMode::NoiseCanceling,
                     equalizer: EqualizerState {
                         preset: EqPreset::BassBoost,
-                        bands: [4, 2, 0, 0, 0],
-                        clear_bass: 6,
+                        bands: [6, 4, 2, 0, 0, 0],
                     },
                 },
                 SoundProfile {
