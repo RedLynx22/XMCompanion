@@ -7,6 +7,7 @@
     "frontendDist": "./ui"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "XMCompanion — Sony WH-1000XM Desktop Companion",
@@ -16,9 +17,9 @@
         "minHeight": 520,
         "resizable": true,
         "fullscreen": false,
-        "visible": true,
+        "visible": false,
         "center": true,
-        "focus": true
+        "focus": false
       }
     ],
     "security": {

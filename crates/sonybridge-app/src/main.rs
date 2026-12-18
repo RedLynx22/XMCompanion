@@ -3,26 +3,44 @@
 
 use serde::{Deserialize, Serialize};
 use sonybridge_core::commands;
-use sonybridge_core::config::AppConfig;
-use sonybridge_core::models::{AncMode, EqPreset, EqualizerState, HeadphoneModel};
+use sonybridge_core::config::{AppConfig, SoundProfile};
+use sonybridge_core::models::{AncMode, EqPreset, EqualizerState, HeadphoneModel, ProtocolVersion};
 use sonybridge_core::protocol::MdrFrame;
 use sonybridge_core::state::{ConnectionStatus, HeadphoneState, StateMachine};
-use sonybridge_core::transport::Transport;
 use sonybridge_windows::{
-    AudioEndpointSanitizer, AutostartManager, ConnectionDiagnostics, WinRtRfcommTransport,
-    WindowsBluetoothManager,
+    open_control_channel, AudioActivity, AudioEndpointSanitizer, AutostartManager, ConnectionDiagnostics,
+    FrameReceiver, MdrLink, WindowsBluetoothManager,
 };
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
+
+/// An open MDR control channel plus the flag that stops its reader thread.
+struct Session {
+    link: MdrLink,
+    frames: Mutex<Option<FrameReceiver>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        tracing::info!("session dropped: closing its control channel");
+        self.stop.store(true, Ordering::SeqCst);
+        self.link.shutdown();
+    }
+}
+
+type SessionSlot = Arc<Mutex<Option<Arc<Session>>>>;
 
 struct AppState {
-    state_machine: Mutex<StateMachine>,
-    config: Mutex<AppConfig>,
+    sm: Arc<Mutex<StateMachine>>,
+    session: SessionSlot,
+    config: Arc<Mutex<AppConfig>>,
     config_path: PathBuf,
-    transport: tokio::sync::Mutex<Option<WinRtRfcommTransport>>,
 }
 
 fn default_config_path() -> PathBuf {
@@ -51,9 +69,7 @@ struct AncPayload {
 #[derive(Deserialize)]
 struct EqPayload {
     preset: String,
-    bands: [i8; 5],
-    #[serde(rename = "clearBass")]
-    clear_bass: i8,
+    bands: [i8; 6],
 }
 
 #[derive(Serialize)]
@@ -63,24 +79,394 @@ struct CommandResult {
     wire_hex: Option<String>,
 }
 
-fn format_hex(bytes: &[u8]) -> String {
-    bytes
+fn eq_preset_from_str(name: &str) -> EqPreset {
+    match name {
+        "Bright" => EqPreset::Bright,
+        "Excited" => EqPreset::Excited,
+        "Mellow" => EqPreset::Mellow,
+        "Relaxed" => EqPreset::Relaxed,
+        "Vocal" => EqPreset::Vocal,
+        "TrebleBoost" => EqPreset::TrebleBoost,
+        "BassBoost" => EqPreset::BassBoost,
+        "Speech" => EqPreset::Speech,
+        "Manual" => EqPreset::Manual,
+        "Custom1" => EqPreset::Custom1,
+        "Custom2" => EqPreset::Custom2,
+        _ => EqPreset::Off,
+    }
+}
+
+fn anc_mode_from_str(name: &str, level: u8, focus_on_voice: bool) -> AncMode {
+    match name {
+        "Off" => AncMode::Off,
+        "WindNoiseReduction" => AncMode::WindNoiseReduction,
+        "AmbientSound" => AncMode::AmbientSound {
+            level: level.clamp(1, 20),
+            focus_on_voice,
+        },
+        _ => AncMode::NoiseCanceling,
+    }
+}
+
+fn wire_of(payload: &[u8]) -> String {
+    let encoded = MdrFrame::new(0, payload.to_vec()).encode_wire();
+    encoded
         .iter()
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join(" ")
 }
 
+/// Queue one command on the live control channel.
+fn send_payload(session: &SessionSlot, payload: Vec<u8>) -> Result<Vec<u8>, String> {
+    let guard = session.lock().unwrap();
+    let live = guard
+        .as_ref()
+        .ok_or_else(|| "The control channel is not open. Reconnect the headphones.".to_string())?;
+    live.link
+        .send(&payload)
+        .map_err(|_| "The headset did not acknowledge the command.".to_string())?;
+    Ok(payload)
+}
+
+fn send_many(session: &SessionSlot, payloads: &[Vec<u8>]) -> Result<(), String> {
+    let guard = session.lock().unwrap();
+    let live = guard
+        .as_ref()
+        .ok_or_else(|| "The control channel is not open. Reconnect the headphones.".to_string())?;
+    for payload in payloads {
+        live.link
+            .send(payload)
+            .map_err(|_| "The headset did not acknowledge the command.".to_string())?;
+    }
+    Ok(())
+}
+
+/// Tray icon, tooltip and menu header mirror the live headset state, so status is
+/// glanceable without opening the window. Rewritten only when it really changes:
+/// replacing the menu while it is open would close it.
+static LAST_TRAY: Mutex<Option<(u8, String)>> = Mutex::new(None);
+
+fn tray_state(mode: &AncMode) -> (u8, String) {
+    match mode {
+        AncMode::Off => (2, "ANC off".to_string()),
+        AncMode::NoiseCanceling => (0, "ANC noise canceling".to_string()),
+        AncMode::WindNoiseReduction => (0, "ANC wind reduction".to_string()),
+        AncMode::AmbientSound {
+            level,
+            focus_on_voice,
+        } => (
+            1,
+            format!(
+                "Ambient {} level {level}",
+                if *focus_on_voice { "voice" } else { "sound" }
+            ),
+        ),
+    }
+}
+
+fn update_tray(app: &tauri::AppHandle, state: &HeadphoneState, label: &str) {
+    let Some(tray) = app.tray_by_id("main_tray") else {
+        return;
+    };
+    let (key, mode_label) = tray_state(&state.anc);
+    let battery = if state.battery.reported {
+        let charging = if state.battery.charging { " charging" } else { "" };
+        format!("{}%{charging}", state.battery.percentage)
+    } else {
+        "battery: reading".to_string()
+    };
+    // `label` ya no lleva el porcentaje: antes status_label() traía "Connected • 100%" y
+    // aquí se añadía otro "100%", así que Windows mostraba la batería dos veces al pasar
+    // el cursor (el tooltip se repite en el flyout de la bandeja).
+    let tooltip = format!("XMCompanion · {label} · {battery} · {mode_label}");
+
+    let mut last = LAST_TRAY.lock().unwrap();
+    if last
+        .as_ref()
+        .is_some_and(|(k, t)| *k == key && *t == tooltip)
+    {
+        return;
+    }
+
+    tracing::info!(target: "tray", "tooltip: {tooltip}");
+    let icon = match key {
+        1 => tauri::include_image!("icons/tray-ambient.png"),
+        2 => tauri::include_image!("icons/tray-off.png"),
+        _ => tauri::include_image!("icons/tray-nc.png"),
+    };
+    let _ = tray.set_icon(Some(icon));
+    let _ = tray.set_tooltip(Some(tooltip.clone()));
+    if let Ok(menu) = build_tray_menu(app, &tooltip) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    *last = Some((key, tooltip));
+}
+
+/// Tray context menu. `header` carries the live status line.
+fn build_tray_menu(
+    app: &tauri::AppHandle,
+    header: &str,
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let header_item = MenuItemBuilder::with_id("header", header)
+        .enabled(false)
+        .build(app)?;
+    let profile_focus =
+        MenuItemBuilder::with_id("prof_focus", "Profile: Focus (ANC + Excited)").build(app)?;
+    let profile_office =
+        MenuItemBuilder::with_id("prof_office", "Profile: Office (Ambient + Vocal)").build(app)?;
+    let a2dp_item =
+        MenuItemBuilder::with_id("enforce_a2dp", "Enforce Stereo A2DP Audio").build(app)?;
+    let show_item = MenuItemBuilder::with_id("show", "Open Dashboard").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "Quit XMCompanion").build(app)?;
+
+    MenuBuilder::new(app)
+        .items(&[
+            &header_item,
+            &profile_focus,
+            &profile_office,
+            &a2dp_item,
+            &show_item,
+            &quit_item,
+        ])
+        .build()
+}
+
+fn push_state(app: &tauri::AppHandle, sm: &Arc<Mutex<StateMachine>>) {
+    let (snapshot, label) = {
+        let guard = sm.lock().unwrap();
+        (guard.state.clone(), guard.state.connection_label())
+    };
+    update_tray(app, &snapshot, &label);
+    if let Err(err) = app.emit("state-changed", snapshot.clone()) {
+        tracing::warn!("emit state-changed failed: {err}");
+    }
+
+    // Only a profile the headset actually reports gets a lit chip; none matches => none lit.
+    let profiles = app
+        .state::<AppState>()
+        .config
+        .lock()
+        .unwrap()
+        .profiles
+        .clone();
+    if let Err(err) = app.emit("profile-match", active_profile_name(&profiles, &snapshot)) {
+        tracing::warn!("emit profile-match failed: {err}");
+    }
+
+    // DSEE has no "is processing" opcode on MDR v1 (`0xE7 0x01` keeps reporting 1 even
+    // with DSEE off), so "working now" is inferred from audio actually playing on the
+    // Windows render endpoint.
+    let activity = AudioEndpointSanitizer::audio_activity();
+    if let Err(err) = app.emit("audio-activity", audio_activity_json(activity.clone(), &snapshot)) {
+        tracing::warn!("emit audio-activity failed: {err}");
+    }
+    tracing::debug!("audio activity: {activity:?}");
+    if std::env::var_os("XM_STATE_MIRROR").is_some() {
+        let path = std::env::temp_dir().join("xmcompanion_state.json");
+        if let Ok(text) = serde_json::to_string_pretty(&snapshot) {
+            let _ = std::fs::write(path, text);
+        }
+    }
+}
+
+/// Payload del chip DSEE: el on/off que reporta el auricular y si hay audio sonando
+/// **por el auricular** — el endpoint de render por defecto de Windows cuya ruta BTHENUM
+/// contiene la MAC del dispositivo. Si la salida por defecto es otro dispositivo, DSEE no
+/// está procesando nada, aunque esté activado.
+fn audio_activity_json(activity: Option<AudioActivity>, state: &HeadphoneState) -> serde_json::Value {
+    let mac = state
+        .mac_address
+        .clone()
+        .unwrap_or_default()
+        .replace(':', "")
+        .to_uppercase();
+    let headset = !mac.is_empty()
+        && activity
+            .as_ref()
+            .map(|a| a.is_device(&mac))
+            .unwrap_or(false);
+    serde_json::json!({
+        "dsee": state.settings.audio.dsee.unwrap_or(false),
+        "playing": headset
+            && activity
+                .as_ref()
+                .map(|a| a.active_sessions > 0)
+                .unwrap_or(false),
+        "sessions": activity.as_ref().map(|a| a.active_sessions).unwrap_or(0),
+        "headset": headset,
+        "endpoint": activity.as_ref().map(|a| a.label()).unwrap_or_default(),
+    })
+}
+
+/// Todo lo que el dashboard necesita, calculado al pedirlo: estado del auricular,
+/// el perfil que el auricular reporta como activo y la actividad de audio de Windows.
+/// La UI lo llama en poll: los eventos de Tauri no llegan de forma fiable a este
+/// webview y el panel se quedaba congelado con la batería de la última llamada.
+#[tauri::command]
+fn get_dashboard_snapshot(state: State<AppState>) -> serde_json::Value {
+    let snapshot = state.sm.lock().unwrap().state.clone();
+    let profiles = state.config.lock().unwrap().profiles.clone();
+    let activity = AudioEndpointSanitizer::audio_activity();
+    serde_json::json!({
+        "state": snapshot.clone(),
+        "active_profile": active_profile_name(&profiles, &snapshot),
+        "audio": audio_activity_json(activity, &snapshot),
+    })
+}
+
+/// Name of the Quick Sound Profile whose settings the headset currently reports.
+/// `None` means the live state matches no profile, so no chip may be lit.
+fn active_profile_name(profiles: &[SoundProfile], state: &HeadphoneState) -> Option<String> {
+    profiles.iter().find(|profile| {
+        profile.anc == state.anc
+            && profile.equalizer.preset == state.equalizer.preset
+            && profile.equalizer.bands.len() == state.equalizer.bands.len()
+            && profile
+                .equalizer
+                .bands
+                .iter()
+                .zip(state.equalizer.bands.iter())
+                .all(|(a, b)| (*a as i32 - *b as i32).abs() <= 1)
+    }).map(|profile| profile.name.clone())
+}
+
+/// Send the handshake, then one inquiry per feature, then keep reading replies.
+/// MDR v1 headsets answer nothing until the `00 00` handshake lands, so order matters.
+fn spawn_bootstrap(session: Arc<Session>, sm: Arc<Mutex<StateMachine>>, app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let payloads: Vec<Vec<u8>> = {
+            let mut guard = sm.lock().unwrap();
+            guard.state.reset_for_reconnect();
+            let handshake = guard.build_handshake_frame();
+            let queries = guard.build_query_frames();
+            let mut all = vec![handshake];
+            all.extend(queries);
+            all
+        };
+
+        let stop = session.stop.clone();
+        session.link.send(&payloads[0]).ok();
+        std::thread::sleep(Duration::from_millis(600));
+        for payload in &payloads[1..] {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            session.link.send(payload).ok();
+            std::thread::sleep(Duration::from_millis(120));
+        }
+
+        let frames = session.frames.lock().unwrap().take();
+        let Some(frames) = frames else {
+            tracing::warn!("bootstrap aborted: this session's frame receiver was already taken");
+            return;
+        };
+        tracing::info!("bootstrap started: handshake + queries sent");
+        let mut last_emit = Instant::now();
+        while !stop.load(Ordering::Relaxed) && session.link.alive() {
+            match frames.recv_timeout(Duration::from_millis(250)) {
+                Ok(frame) => {
+                    let changed = {
+                        let mut guard = sm.lock().unwrap();
+                        guard.handle_incoming_frame(&frame).unwrap_or(false)
+                    };
+                    if changed && last_emit.elapsed() > Duration::from_millis(150) {
+                        last_emit = Instant::now();
+                        push_state(&app, &sm);
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    let mut guard = sm.lock().unwrap();
+                    guard.expire_pending();
+                    if guard.channel_alive()
+                        && matches!(guard.state.status, ConnectionStatus::Handshaking)
+                    {
+                        guard.state.status = ConnectionStatus::Connected;
+                    }
+                    drop(guard);
+                    if last_emit.elapsed() > Duration::from_secs(3) {
+                        last_emit = Instant::now();
+                        push_state(&app, &sm);
+                    }
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    });
+}
+
+/// Open the MDR control channel over WinSock RFCOMM for the first paired Sony device.
+async fn open_live_session(
+    app: &tauri::AppHandle,
+    sm: &Arc<Mutex<StateMachine>>,
+    session_slot: &SessionSlot,
+    enforce_a2dp: bool,
+) -> Result<CommandResult, String> {
+    let devices = WindowsBluetoothManager::discover_paired_sony_devices()
+        .await
+        .map_err(|e| e.to_string())?;
+    let device = devices
+        .first()
+        .cloned()
+        .ok_or_else(|| "No paired Sony headphone found".to_string())?;
+
+    let model = HeadphoneModel::from_device_name(&device.name);
+    let prefer_v2 = matches!(model.protocol_version(), ProtocolVersion::V2);
+    let mac = device.mac_address;
+    let name = device.name.clone();
+    let mac_str = format!("{mac:012X}");
+
+    {
+        let mut guard = sm.lock().unwrap();
+        guard.state.device_name = Some(name.clone());
+        guard.state.mac_address = Some(mac_str.clone());
+        guard.state.model = Some(model.clone());
+        guard.state.protocol = Some(model.protocol_version());
+        guard.state.status = ConnectionStatus::Handshaking;
+    }
+    push_state(app, sm);
+
+    let channel = tokio::task::spawn_blocking(move || open_control_channel(mac, prefer_v2))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Could not open the Sony control channel: {e}"))?;
+
+    let (link, frames) = MdrLink::open(channel);
+    tracing::info!("control channel open for {name} ({mac_str})");
+    let stop = Arc::new(AtomicBool::new(false));
+    let session = Arc::new(Session {
+        link,
+        frames: Mutex::new(Some(frames)),
+        stop: stop.clone(),
+    });
+
+    {
+        let mut guard = session_slot.lock().unwrap();
+        *guard = Some(session.clone());
+    }
+    drop(stop);
+
+    if enforce_a2dp {
+        let _ = AudioEndpointSanitizer::enforce_stereo_a2dp();
+    }
+
+    spawn_bootstrap(session.clone(), sm.clone(), app.clone());
+
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: Some(format!("Connected to {name} ({mac_str})")),
+        wire_hex: None,
+    })
+}
+
 #[tauri::command]
 fn get_device_state(state: State<AppState>) -> HeadphoneState {
-    let sm = state.state_machine.lock().unwrap();
-    sm.state.clone()
+    state.sm.lock().unwrap().state.clone()
 }
 
 #[tauri::command]
 fn get_app_config(state: State<AppState>) -> AppConfig {
-    let cfg = state.config.lock().unwrap();
-    cfg.clone()
+    state.config.lock().unwrap().clone()
 }
 
 #[tauri::command]
@@ -108,153 +494,236 @@ fn complete_onboarding(state: State<AppState>) -> CommandResult {
 }
 
 #[tauri::command]
-async fn set_anc_mode(
+fn set_anc_mode(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
+    state: State<AppState>,
     payload: AncPayload,
 ) -> Result<CommandResult, String> {
-    let wire_bytes = {
-        let mut sm = state.state_machine.lock().unwrap();
-        let mode = match payload.mode.as_str() {
-            "Off" => AncMode::Off,
-            "WindNoiseReduction" => AncMode::WindNoiseReduction,
-            "AmbientSound" => AncMode::AmbientSound {
-                level: payload.level,
-                focus_on_voice: payload.focus_on_voice,
-            },
-            _ => AncMode::NoiseCanceling,
-        };
-        let frame = sm.set_v1_anc(mode);
-        tracing::info!(
-            seq = frame.seq_no,
-            "Generated MDR v1 NCASM_SET_PARAM packet"
-        );
-        frame.encode_wire()
-    };
-
-    let mut transport_guard = state.transport.lock().await;
-    if let Some(transport) = transport_guard.as_mut() {
-        if transport.is_connected() {
-            let _ = transport.send(&wire_bytes).await;
-        }
-    }
-
-    if let Some(tray) = app.tray_by_id("main_tray") {
-        let _ = tray.set_tooltip(Some(format!(
-            "XMCompanion — WH-1000XM3 (85% • {})",
-            payload.mode
-        )));
-    }
-
+    let mode = anc_mode_from_str(&payload.mode, payload.level, payload.focus_on_voice);
+    // Echo the descriptors the headset itself reported, so the write is not ignored.
+    let descriptor = state.sm.lock().unwrap().state.anc_descriptor;
+    let wire = commands::build_v1_ncasm_set_with(&mode, descriptor);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.anc = mode;
+    push_state(&app, &state.sm);
     Ok(CommandResult {
         status: "ok".to_string(),
         message: None,
-        wire_hex: Some(format_hex(&wire_bytes)),
+        wire_hex: Some(wire_of(&wire)),
     })
 }
 
 #[tauri::command]
-async fn set_equalizer(
-    state: State<'_, AppState>,
+fn set_equalizer(
+    app: tauri::AppHandle,
+    state: State<AppState>,
     payload: EqPayload,
 ) -> Result<CommandResult, String> {
-    let wire_bytes = {
-        let mut sm = state.state_machine.lock().unwrap();
-        let preset = match payload.preset.as_str() {
-            "Bright" => EqPreset::Bright,
-            "Excited" => EqPreset::Excited,
-            "Mellow" => EqPreset::Mellow,
-            "Relaxed" => EqPreset::Relaxed,
-            "Vocal" => EqPreset::Vocal,
-            "TrebleBoost" => EqPreset::TrebleBoost,
-            "BassBoost" => EqPreset::BassBoost,
-            "Speech" => EqPreset::Speech,
-            "Manual" => EqPreset::Manual,
-            "Custom1" => EqPreset::Custom1,
-            "Custom2" => EqPreset::Custom2,
-            _ => EqPreset::Off,
-        };
-
-        let eq_state = EqualizerState {
-            preset,
-            bands: payload.bands,
-            clear_bass: payload.clear_bass,
-        };
-
-        let frame = sm.set_v1_equalizer(eq_state);
-        tracing::info!(
-            seq = frame.seq_no,
-            "Generated MDR v1 EQEBB_SET_PARAM packet"
-        );
-        frame.encode_wire()
+    let eq = EqualizerState {
+        preset: eq_preset_from_str(&payload.preset),
+        bands: payload.bands,
     };
-
-    let mut transport_guard = state.transport.lock().await;
-    if let Some(transport) = transport_guard.as_mut() {
-        if transport.is_connected() {
-            let _ = transport.send(&wire_bytes).await;
-        }
-    }
-
+    let frames = commands::build_v1_equalizer_set(&eq);
+    send_many(&state.session, &frames)?;
+    state.sm.lock().unwrap().state.equalizer = eq;
+    push_state(&app, &state.sm);
     Ok(CommandResult {
         status: "ok".to_string(),
         message: None,
-        wire_hex: Some(format_hex(&wire_bytes)),
+        wire_hex: Some(
+            frames
+                .iter()
+                .map(|f| wire_of(f))
+                .collect::<Vec<_>>()
+                .join(" | "),
+        ),
     })
 }
 
 #[tauri::command]
-async fn apply_sound_profile(
+fn set_dsee(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
+    state: State<AppState>,
+    enabled: bool,
+) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_dsee_set(enabled);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.settings.audio.dsee = Some(enabled);
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn set_bluetooth_quality(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    stable: bool,
+) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_bluetooth_quality_set(stable);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.settings.audio.stable_connection = Some(stable);
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: Some(if stable {
+            "Bluetooth: stable connection".to_string()
+        } else {
+            "Bluetooth: sound quality".to_string()
+        }),
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn set_touch_sensor(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    enabled: bool,
+) -> Result<CommandResult, String> {
+    let wire = state.sm.lock().unwrap().set_v1_touch(enabled);
+    send_payload(&state.session, wire.clone())?;
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn set_pause_when_removed(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    enabled: bool,
+) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_pause_set(enabled);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.settings.pause_when_removed = enabled;
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn set_auto_off(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    enabled: bool,
+) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_auto_off_set(enabled);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.settings.auto_power_off = enabled;
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn set_speak_to_chat(
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    enabled: bool,
+) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_speak_to_chat_set(enabled);
+    send_payload(&state.session, wire.clone())?;
+    state.sm.lock().unwrap().state.settings.speak_to_chat = enabled;
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn power_off(state: State<AppState>) -> Result<CommandResult, String> {
+    let wire = commands::build_v1_power_off();
+    send_payload(&state.session, wire.clone())?;
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: Some("Power-off command sent".to_string()),
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
+#[tauri::command]
+fn refresh_state(app: tauri::AppHandle, state: State<AppState>) -> Result<CommandResult, String> {
+    let payloads: Vec<Vec<u8>> = {
+        let mut guard = state.sm.lock().unwrap();
+        guard.state.reset_for_reconnect();
+        let handshake = guard.build_handshake_frame();
+        let queries = guard.build_query_frames();
+        let mut all = vec![handshake];
+        all.extend(queries);
+        all
+    };
+    send_many(&state.session, &payloads)?;
+    push_state(&app, &state.sm);
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: Some("State re-read from the headset".to_string()),
+        wire_hex: None,
+    })
+}
+
+#[tauri::command]
+fn apply_sound_profile(
+    app: tauri::AppHandle,
+    state: State<AppState>,
     profile_name: String,
 ) -> Result<CommandResult, String> {
-    let profile_opt = {
-        let mut cfg = state.config.lock().unwrap();
-        let found = cfg
-            .profiles
+    let profile = {
+        let cfg = state.config.lock().unwrap();
+        cfg.profiles
             .iter()
             .find(|p| p.name == profile_name)
-            .cloned();
-        if found.is_some() {
-            cfg.active_profile = profile_name.clone();
-            let _ = cfg.save_to_path(&state.config_path);
-        }
-        found
+            .cloned()
+            .ok_or_else(|| format!("Profile '{profile_name}' not found"))?
     };
 
-    if let Some(profile) = profile_opt {
-        let (anc_wire, eq_wire) = {
-            let mut sm = state.state_machine.lock().unwrap();
-            let f1 = sm.set_v1_anc(profile.anc).encode_wire();
-            let f2 = sm.set_v1_equalizer(profile.equalizer).encode_wire();
-            (f1, f2)
-        };
+    let eq = EqualizerState {
+        preset: profile.equalizer.preset,
+        bands: profile.equalizer.bands,
+    };
+    let descriptor = state.sm.lock().unwrap().state.anc_descriptor;
+    let anc_wire = commands::build_v1_ncasm_set_with(&profile.anc, descriptor);
+    let mut payloads = vec![anc_wire.clone()];
+    payloads.extend(commands::build_v1_equalizer_set(&eq));
+    send_many(&state.session, &payloads)?;
 
-        let mut transport_guard = state.transport.lock().await;
-        if let Some(transport) = transport_guard.as_mut() {
-            if transport.is_connected() {
-                let _ = transport.send(&anc_wire).await;
-                let _ = transport.send(&eq_wire).await;
-            }
-        }
-
-        if let Some(tray) = app.tray_by_id("main_tray") {
-            let _ = tray.set_tooltip(Some(format!("XMCompanion — WH-1000XM3 ({profile_name})")));
-        }
-
-        Ok(CommandResult {
-            status: "ok".to_string(),
-            message: Some(format!("Applied profile: {profile_name}")),
-            wire_hex: Some(format!(
-                "{} | {}",
-                format_hex(&anc_wire),
-                format_hex(&eq_wire)
-            )),
-        })
-    } else {
-        Err(format!("Profile '{profile_name}' not found"))
+    {
+        let mut guard = state.sm.lock().unwrap();
+        guard.state.anc = profile.anc.clone();
+        guard.state.equalizer = eq.clone();
     }
+    {
+        let mut cfg = state.config.lock().unwrap();
+        cfg.active_profile = profile_name.clone();
+        let _ = cfg.save_to_path(&state.config_path);
+    }
+    push_state(&app, &state.sm);
+
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: Some(format!("Applied profile: {profile_name}")),
+        wire_hex: Some(
+            payloads
+                .iter()
+                .map(|p| wire_of(p))
+                .collect::<Vec<_>>()
+                .join(" | "),
+        ),
+    })
 }
 
 #[tauri::command]
@@ -324,9 +793,9 @@ async fn get_connection_diagnostics(
     state: State<'_, AppState>,
 ) -> Result<ConnectionDiagnostics, String> {
     let mut diag = WindowsBluetoothManager::run_connection_diagnostics().await;
-    let sm = state.state_machine.lock().unwrap();
-    if diag.is_connected {
-        diag.battery_percent = Some(sm.state.battery.percentage);
+    let guard = state.sm.lock().unwrap();
+    if diag.is_connected && guard.state.battery.reported {
+        diag.battery_percent = Some(guard.state.battery.percentage);
     }
     Ok(diag)
 }
@@ -348,8 +817,7 @@ fn open_windows_settings(page: String) -> CommandResult {
 
 #[tauri::command]
 fn launch_pairing_wizard() -> CommandResult {
-    let status = std::process::Command::new("DevicePairingWizard.exe").spawn();
-    if status.is_err() {
+    if std::process::Command::new("DevicePairingWizard.exe").spawn().is_err() {
         let _ = std::process::Command::new("explorer")
             .arg("ms-settings-connectabledevices:devicediscovery")
             .spawn();
@@ -383,88 +851,57 @@ async fn trigger_reconnect(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CommandResult, String> {
-    tracing::info!("Scanning for paired Sony headphones...");
-    let diag = WindowsBluetoothManager::run_connection_diagnostics().await;
+    // A live RFCOMM control channel is the strongest proof of connectivity: WinRT
+    // cannot see the Sony service on this machine, so diagnostics alone would call
+    // the headset disconnected even while it answers commands.
+    let alive = {
+        let guard = state.session.lock().unwrap();
+        guard.as_ref().map(|s| s.link.alive()).unwrap_or(false)
+    };
+    tracing::info!("trigger_reconnect requested");
+    if alive {
+        let _ = send_payload(&state.session, commands::build_v1_battery_query());
+        push_state(&app, &state.sm);
+        return Ok(CommandResult {
+            status: "ok".to_string(),
+            message: Some("Control channel already open".to_string()),
+            wire_hex: None,
+        });
+    }
 
-    if diag.status == "connected" {
-        let devices = WindowsBluetoothManager::discover_paired_sony_devices()
-            .await
-            .map_err(|e| e.to_string())?;
-
-        if let Some(device) = devices.first() {
-            let mac_str = format!("{:012X}", device.mac_address);
-            tracing::info!(
-                name = %device.name,
-                mac = %mac_str,
-                connected = device.is_connected,
-                "Discovered paired Sony headphone"
-            );
-
-            let mut transport = WinRtRfcommTransport::with_mac(&device.name, device.mac_address);
-            let rfcomm_ok = transport.connect().await.is_ok();
-            let mut wire_hex = None;
-
-            if rfcomm_ok {
-                let query = MdrFrame::new(0, commands::build_v1_battery_query()).encode_wire();
-                let _ = transport.send(&query).await;
-                wire_hex = Some(format_hex(&query));
+    let enforce = state.config.lock().unwrap().enforce_a2dp_on_connect;
+    match open_live_session(&app, &state.sm, &state.session, enforce).await {
+        Ok(res) => Ok(res),
+        Err(open_err) => {
+            let diag = WindowsBluetoothManager::run_connection_diagnostics().await;
+            let already_live = {
+                let guard = state.session.lock().unwrap();
+                guard.as_ref().map(|s| s.link.alive()).unwrap_or(false)
+            };
+            if already_live {
+                tracing::warn!("reconnect failed but another path holds a live channel; keeping it");
+                push_state(&app, &state.sm);
+                return Ok(CommandResult {
+                    status: "ok".to_string(),
+                    message: Some("Another connection already owns the control channel".to_string()),
+                    wire_hex: None,
+                });
             }
-
             {
-                let mut sm = state.state_machine.lock().unwrap();
-                sm.state.device_name = Some(device.name.clone());
-                sm.state.mac_address = Some(mac_str.clone());
-                sm.state.model = Some(HeadphoneModel::from_device_name(&device.name));
-                sm.state.status = if rfcomm_ok || device.is_connected {
-                    ConnectionStatus::Connected
-                } else {
-                    ConnectionStatus::Disconnected
-                };
+                let mut guard = state.session.lock().unwrap();
+                *guard = None;
+                let mut sm = state.sm.lock().unwrap();
+                sm.state.reset_for_reconnect();
+                sm.state.status = ConnectionStatus::Disconnected;
             }
-
-            {
-                let mut guard = state.transport.lock().await;
-                *guard = if rfcomm_ok { Some(transport) } else { None };
-            }
-
-            // Auto-enforce Stereo A2DP if configured
-            let should_enforce = state.config.lock().unwrap().enforce_a2dp_on_connect;
-            if should_enforce {
-                let _ = AudioEndpointSanitizer::enforce_stereo_a2dp();
-            }
-
-            if let Some(tray) = app.tray_by_id("main_tray") {
-                let _ =
-                    tray.set_tooltip(Some(format!("XMCompanion — {} (Connected)", device.name)));
-            }
-
-            return Ok(CommandResult {
-                status: "ok".to_string(),
-                message: Some(format!("Connected to {} ({})", device.name, mac_str)),
-                wire_hex,
-            });
+            push_state(&app, &state.sm);
+            Ok(CommandResult {
+                status: diag.status,
+                message: Some(format!("{open_err} — {}", diag.message)),
+                wire_hex: None,
+            })
         }
     }
-
-    // Disconnected / BLE only / Not paired
-    {
-        let mut sm = state.state_machine.lock().unwrap();
-        sm.state.status = ConnectionStatus::Disconnected;
-    }
-    {
-        let mut guard = state.transport.lock().await;
-        *guard = None;
-    }
-
-    if let Some(tray) = app.tray_by_id("main_tray") {
-        let _ = tray.set_tooltip(Some("XMCompanion — Disconnected".to_string()));
-    }
-
-    Ok(CommandResult {
-        status: diag.status,
-        message: Some(diag.message),
-        wire_hex: None,
-    })
 }
 
 #[tauri::command]
@@ -484,43 +921,14 @@ fn enforce_a2dp() -> CommandResult {
 }
 
 #[tauri::command]
-fn set_touch_sensor(state: State<AppState>, enabled: bool) -> CommandResult {
-    let mut sm = state.state_machine.lock().unwrap();
-    sm.state.settings.touch_sensor_enabled = enabled;
-    let payload = vec![
-        commands::opcodes::V1_SYSTEM_SET_PARAM,
-        0x01,
-        if enabled { 0x01 } else { 0x00 },
-    ];
-    let seq = sm.next_seq();
-    let wire = MdrFrame::new(seq, payload).encode_wire();
-    tracing::info!(enabled, "Touch sensor preference updated");
+fn set_enforce_a2dp_auto(state: State<AppState>, enabled: bool) -> CommandResult {
+    let mut cfg = state.config.lock().unwrap();
+    cfg.enforce_a2dp_on_connect = enabled;
+    let res = cfg.save_to_path(&state.config_path);
     CommandResult {
-        status: "ok".to_string(),
-        message: None,
-        wire_hex: Some(format_hex(&wire)),
-    }
-}
-
-#[tauri::command]
-fn set_auto_off(state: State<AppState>, minutes: u32) -> CommandResult {
-    let mut sm = state.state_machine.lock().unwrap();
-    sm.state.settings.auto_power_off_minutes = if minutes > 0 { Some(minutes) } else { None };
-    let code = match minutes {
-        0 => 0x11,
-        5 => 0x00,
-        30 => 0x01,
-        60 => 0x02,
-        _ => 0x03,
-    };
-    let payload = vec![commands::opcodes::V1_POWER_AUTO_OFF_SET, code];
-    let seq = sm.next_seq();
-    let wire = MdrFrame::new(seq, payload).encode_wire();
-    tracing::info!(minutes, "Auto power-off timeout updated");
-    CommandResult {
-        status: "ok".to_string(),
-        message: None,
-        wire_hex: Some(format_hex(&wire)),
+        status: if res.is_ok() { "ok" } else { "error" }.to_string(),
+        message: Some(format!("Auto-enforce A2DP on reconnect: {enabled}")),
+        wire_hex: None,
     }
 }
 
@@ -538,8 +946,103 @@ fn set_autostart(state: State<AppState>, enabled: bool) -> CommandResult {
     }
 }
 
+/// Follow the headset turning off and on so the window and the tray stay honest
+/// without pressing Reconnect, like the phone app does.
+/// Rebuild the session once the headset has answered nothing for this long.
+const SILENT_LINK_TIMEOUT: Duration = Duration::from_secs(20);
+
+fn spawn_link_watcher(
+    app: tauri::AppHandle,
+    sm: Arc<Mutex<StateMachine>>,
+    session_slot: SessionSlot,
+    config: Arc<Mutex<AppConfig>>,
+) {
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Runtime::new().expect("watcher runtime");
+        rt.block_on(async move {
+            let mut was_connected = false;
+            loop {
+                let alive = {
+                    let guard = session_slot.lock().unwrap();
+                    guard
+                        .as_ref()
+                        .map(|s| s.link.alive() && !s.stop.load(Ordering::Relaxed))
+                        .unwrap_or(false)
+                };
+
+                // A socket can stay open while the headset stops talking: Windows keeps
+                // accepting writes into the stack, so `alive()` alone cannot detect the
+                // "battery never updates / the ANC chip jumps back" failure. Rebuild the
+                // session (fresh socket + handshake) whenever replies stop coming.
+                let quiet = {
+                    let guard = session_slot.lock().unwrap();
+                    guard
+                        .as_ref()
+                        .map(|s| s.link.quiet_for())
+                        .unwrap_or(Duration::ZERO)
+                };
+                if alive && quiet > SILENT_LINK_TIMEOUT {
+                    tracing::warn!(
+                        "control channel silent for {:.0}s with {} unanswered commands, rebuilding session",
+                        quiet.as_secs_f32(),
+                        session_slot
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .map(|s| s.link.silent_commands())
+                            .unwrap_or(0)
+                    );
+                    let dead = session_slot.lock().unwrap().take();
+                    if let Some(dead) = dead {
+                        dead.link.stop();
+                    }
+                } else if alive {
+                    // Publish what the replies produced since the last tick before asking
+                    // again; the bootstrap thread may have finished before the UI attached
+                    // its listener, so this is what keeps the dashboard honest.
+                    push_state(&app, &sm);
+                    let guard = session_slot.lock().unwrap();
+                    if let Some(live) = guard.as_ref() {
+                        live.link.send(&commands::build_v1_battery_query()).ok();
+                    }
+                    was_connected = true;
+                }
+                if !alive || quiet > SILENT_LINK_TIMEOUT {
+                    let enforce = config.lock().unwrap().enforce_a2dp_on_connect;
+                    if let Ok(res) = open_live_session(&app, &sm, &session_slot, enforce).await {
+                        tracing::info!("{:?}", res.message);
+                        was_connected = true;
+                    } else if was_connected {
+                        {
+                            let mut guard = session_slot.lock().unwrap();
+                            *guard = None;
+                            let mut sm_guard = sm.lock().unwrap();
+                            sm_guard.state.reset_for_reconnect();
+                            sm_guard.state.status = ConnectionStatus::Disconnected;
+                        }
+                        push_state(&app, &sm);
+                        was_connected = false;
+                    }
+                }
+
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+        });
+    });
+}
+
 fn main() {
-    tracing_subscriber::fmt::init();
+    if let Some(path) = std::env::var_os("XM_LOG") {
+        match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            Ok(file) => tracing_subscriber::fmt()
+                .with_writer(std::sync::Mutex::new(file))
+                .with_ansi(false)
+                .init(),
+            Err(_) => tracing_subscriber::fmt::init(),
+        }
+    } else {
+        tracing_subscriber::fmt::init();
+    }
 
     let args: Vec<String> = std::env::args().collect();
 
@@ -562,18 +1065,13 @@ fn main() {
     }
 
     // 2. Audio Sanitizer quick enforcement
-    if args
-        .iter()
-        .any(|a| a == "--enforce-a2dp" || a == "enforce-a2dp")
-    {
+    if args.iter().any(|a| a == "--enforce-a2dp" || a == "enforce-a2dp") {
         let cli_path = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.join("sonybridge-cli.exe")))
             .unwrap_or_else(|| PathBuf::from("sonybridge-cli.exe"));
         if cli_path.exists() {
-            let _ = std::process::Command::new(cli_path)
-                .arg("enforce-a2dp")
-                .status();
+            let _ = std::process::Command::new(cli_path).arg("enforce-a2dp").status();
         } else {
             sonybridge_windows::attach_parent_console();
             println!("Enforcing Windows Stereo (A2DP) default audio endpoint routing...");
@@ -611,8 +1109,6 @@ fn main() {
                 .spawn();
             return;
         }
-        // If setup-wizard.ps1 is not present next to the binary, fall through to launching the GUI directly
-        // so that clicking Setup.exe always opens the application with the onboarding wizard!
     }
 
     // 4. Uninstall mode
@@ -652,22 +1148,31 @@ fn main() {
     let cfg_path = default_config_path();
     let loaded_cfg = AppConfig::load_from_path(&cfg_path);
 
-    let initial_state = AppState {
-        state_machine: Mutex::new(StateMachine::new()),
-        config: Mutex::new(loaded_cfg),
+    let app_state = AppState {
+        sm: Arc::new(Mutex::new(StateMachine::new())),
+        session: Arc::new(Mutex::new(None)),
+        config: Arc::new(Mutex::new(loaded_cfg)),
         config_path: cfg_path,
-        transport: tokio::sync::Mutex::new(None),
     };
 
     tauri::Builder::default()
-        .manage(initial_state)
+        .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             get_device_state,
+            get_dashboard_snapshot,
             get_app_config,
             set_language,
             complete_onboarding,
             set_anc_mode,
             set_equalizer,
+            set_dsee,
+            set_bluetooth_quality,
+            set_touch_sensor,
+            set_pause_when_removed,
+            set_auto_off,
+            set_speak_to_chat,
+            power_off,
+            refresh_state,
             apply_sound_profile,
             trigger_reconnect,
             get_connection_diagnostics,
@@ -676,45 +1181,25 @@ fn main() {
             open_add_device_flyout,
             should_open_pairing_assistant,
             enforce_a2dp,
-            set_touch_sensor,
-            set_auto_off,
+            set_enforce_a2dp_auto,
             set_autostart,
             relaunch_setup_wizard,
             trigger_uninstall,
             run_diagnostic_probe_in_terminal
         ])
         .setup(|app| {
-            // Build Context Menu for System Tray
-            let header_item = MenuItemBuilder::with_id("header", "XMCompanion — Ready")
-                .enabled(false)
-                .build(app)?;
-            let profile_focus =
-                MenuItemBuilder::with_id("prof_focus", "Profile: Focus (ANC + Excited)")
-                    .build(app)?;
-            let profile_office =
-                MenuItemBuilder::with_id("prof_office", "Profile: Office (Ambient + Vocal)")
-                    .build(app)?;
-            let a2dp_item =
-                MenuItemBuilder::with_id("enforce_a2dp", "Enforce Stereo A2DP Audio").build(app)?;
-            let reconnect_item =
-                MenuItemBuilder::with_id("reconnect", "Quick Reconnect").build(app)?;
-            let show_item = MenuItemBuilder::with_id("show", "Open Dashboard").build(app)?;
-            let quit_item = MenuItemBuilder::with_id("quit", "Quit XMCompanion").build(app)?;
+            // Launched from the HKCU Run entry at Windows login: stay in the tray.
+            let start_minimized = std::env::args().any(|arg| arg == "--minimized")
+                || std::env::var_os("XM_START_MINIMIZED").is_some();
+            if AutostartManager::is_enabled() && !AutostartManager::has_flag("--minimized") {
+                // An older build registered the login entry without the flag; rewrite it.
+                let _ = AutostartManager::set_autostart(true);
+            }
 
-            let tray_menu = MenuBuilder::new(app)
-                .items(&[
-                    &header_item,
-                    &profile_focus,
-                    &profile_office,
-                    &a2dp_item,
-                    &reconnect_item,
-                    &show_item,
-                    &quit_item,
-                ])
-                .build()?;
+            let tray_menu = build_tray_menu(app.handle(), "XMCompanion — Ready")?;
 
-            // Build System Tray Icon with unique ID for dynamic telemetry updates
             let _tray = TrayIconBuilder::with_id("main_tray")
+                .icon(tauri::include_image!("icons/tray-nc.png"))
                 .tooltip("XMCompanion — Desktop Companion")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
@@ -727,9 +1212,6 @@ fn main() {
                     }
                     "enforce_a2dp" => {
                         let _ = AudioEndpointSanitizer::enforce_stereo_a2dp();
-                    }
-                    "reconnect" => {
-                        tracing::info!("Tray triggered reconnect");
                     }
                     "quit" => {
                         app.exit(0);
@@ -757,12 +1239,15 @@ fn main() {
                 })
                 .build(app)?;
 
-            // Ensure main companion window is shown, centered, and focused on startup
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.center();
-                let _ = window.set_focus();
+                if start_minimized {
+                    let _ = window.hide();
+                } else {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.center();
+                    let _ = window.set_focus();
+                }
 
                 let win_clone = window.clone();
                 window.on_window_event(move |event| {
@@ -772,6 +1257,15 @@ fn main() {
                     }
                 });
             }
+
+            let handle = app.handle().clone();
+            let managed = app.state::<AppState>();
+            spawn_link_watcher(
+                handle,
+                managed.sm.clone(),
+                managed.session.clone(),
+                managed.config.clone(),
+            );
 
             Ok(())
         })

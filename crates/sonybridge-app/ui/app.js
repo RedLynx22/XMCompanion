@@ -26,6 +26,12 @@ const I18N = {
     ambient_level: "Ambient Sound Level",
     voice_focus: "Focus on Voice (attenuate background drone)",
     eq_title: "Hardware Equalizer",
+    dsee_status: "DSEE upscaling",
+    dsee_on: "DSEE on",
+    dsee_off: "DSEE off",
+    dsee_running: "working now",
+    dsee_idle: "no audio playing",
+    dsee_other_output: "audio goes to another device",
     clear_bass: "Clear Bass (DSP Sub-Bass)",
     enforce_a2dp: "Enforce A2DP",
     autostart_label: "Launch XMCompanion on Windows Login"
@@ -47,25 +53,31 @@ const I18N = {
     ambient_level: "Livello Suono Ambiente",
     voice_focus: "Risalta Voce (attenua ronzio di fondo)",
     eq_title: "Equalizzatore Hardware",
+    dsee_status: "Upscaling DSEE",
+    dsee_on: "DSEE attivo",
+    dsee_off: "DSEE spento",
+    dsee_running: "in azione ora",
+    dsee_idle: "nessun audio in riproduzione",
+    dsee_other_output: "l'audio va a un altro dispositivo",
     clear_bass: "Clear Bass (Sub-Bassi DSP)",
     enforce_a2dp: "Forza Stereo A2DP",
     autostart_label: "Avvia XMCompanion all'accesso di Windows"
   }
 };
 
-// Preset frequency maps
+// Preset frequency maps: [Bass, 400Hz, 1kHz, 2.5kHz, 6.3kHz, 16kHz]
 const PRESETS = {
-  Off: { bands: [0, 0, 0, 0, 0], bass: 0 },
-  Excited: { bands: [-1, 2, 4, 3, 1], bass: 3 },
-  Bright: { bands: [-2, 0, 2, 4, 5], bass: 0 },
-  Mellow: { bands: [2, 1, -1, -2, -3], bass: 1 },
-  Relaxed: { bands: [1, 2, 0, -1, 0], bass: 2 },
-  Vocal: { bands: [-2, 3, 5, 2, -1], bass: -1 },
-  TrebleBoost: { bands: [-3, -1, 1, 4, 6], bass: 0 },
-  BassBoost: { bands: [4, 2, 0, 0, 0], bass: 6 },
-  Speech: { bands: [-4, 4, 6, 1, -2], bass: -4 },
-  Custom1: { bands: [0, 0, 0, 0, 0], bass: 0 },
-  Custom2: { bands: [0, 0, 0, 0, 0], bass: 0 }
+  Off: [0, 0, 0, 0, 0, 0],
+  Excited: [3, -1, 2, 4, 3, 1],
+  Bright: [0, -2, 0, 2, 4, 5],
+  Mellow: [1, 2, 1, -1, -2, -3],
+  Relaxed: [2, 1, 2, 0, -1, 0],
+  Vocal: [-1, -2, 3, 5, 2, -1],
+  TrebleBoost: [0, -3, -1, 1, 4, 6],
+  BassBoost: [6, 4, 2, 0, 0, 0],
+  Speech: [-4, -4, 4, 6, 1, -2],
+  Custom1: [0, 0, 0, 0, 0, 0],
+  Custom2: [0, 0, 0, 0, 0, 0]
 };
 
 let currentAncMode = "NoiseCanceling";
@@ -93,6 +105,14 @@ function updateWireConsole(res) {
     const fine = document.getElementById("status-fine");
     if (fine) fine.textContent = `[TX #${txCounter}] ${res.wire_hex.slice(0, 32)}...`;
   }
+}
+
+/// Texto del diccionario en el idioma elegido en el selector de idioma.
+function t(key) {
+  const select = document.getElementById("lang-select");
+  const lang = select ? select.value : "en";
+  const dict = I18N[lang] || I18N.en;
+  return dict[key] || I18N.en[key] || key;
 }
 
 function applyLanguage(lang) {
@@ -186,6 +206,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (cfg && cfg.onboarding_completed === false) {
       onboardingModal.style.display = "flex";
     }
+    // Windows & Power switches must mirror the registry/config, not the HTML default.
+    const autostartToggle = document.getElementById("autostart-toggle");
+    if (autostartToggle && typeof cfg.auto_connect_on_startup === "boolean") {
+      autostartToggle.checked = cfg.auto_connect_on_startup;
+    }
+    const enforceToggle = document.getElementById("enforce-a2dp-toggle");
+    if (enforceToggle && typeof cfg.enforce_a2dp_on_connect === "boolean") {
+      enforceToggle.checked = cfg.enforce_a2dp_on_connect;
+    }
   }).catch(() => {});
 
   // ANC Mode Buttons
@@ -223,6 +252,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Wind Reduction is a separate MDR v1 opcode only some models answer for;
+  // applyDeviceState hides the chip when the headset never replies.
+
+
   ambientSlider.addEventListener("input", (e) => {
     const val = e.target.value;
     ambientVal.textContent = `Level ${val}`;
@@ -247,32 +280,29 @@ document.addEventListener("DOMContentLoaded", () => {
   // Equalizer Controls
   const presetSelect = document.getElementById("eq-preset-select");
   const eqBands = [
+    { slider: document.getElementById("eq-bass"), label: document.getElementById("val-bass") },
     { slider: document.getElementById("eq-400"), label: document.getElementById("val-400") },
     { slider: document.getElementById("eq-1k"), label: document.getElementById("val-1k") },
     { slider: document.getElementById("eq-2k5"), label: document.getElementById("val-2k5") },
     { slider: document.getElementById("eq-6k3"), label: document.getElementById("val-6k3") },
     { slider: document.getElementById("eq-16k"), label: document.getElementById("val-16k") }
-  ];
-  const clearBassSlider = document.getElementById("clear-bass-slider");
-  const clearBassVal = document.getElementById("clear-bass-val");
+  ].filter(b => b.slider);
 
   function updateEqLabels() {
     eqBands.forEach(b => {
       const v = parseInt(b.slider.value, 10);
       b.label.textContent = v > 0 ? `+${v}` : `${v}`;
     });
-    const bass = parseInt(clearBassSlider.value, 10);
-    clearBassVal.textContent = bass > 0 ? `+${bass}` : `${bass}`;
   }
 
   function applyUiPreset(presetName) {
     presetSelect.value = presetName;
     const preset = PRESETS[presetName];
-    if (preset) {
-      preset.bands.forEach((val, idx) => {
+    // Manual only selects the headphone's 0xFF slot; the current slider values stay.
+    if (preset && presetName !== "Manual") {
+      preset.forEach((val, idx) => {
         eqBands[idx].slider.value = val;
       });
-      clearBassSlider.value = preset.bass;
       updateEqLabels();
     }
   }
@@ -285,13 +315,11 @@ document.addEventListener("DOMContentLoaded", () => {
   eqBands.forEach(b => {
     b.slider.addEventListener("input", () => {
       updateEqLabels();
+      // Edited bands are only accepted by the headphone's Manual slot (XM-Panel does the same),
+      // so leave the factory preset as soon as a slider moves.
+      if (presetSelect.value !== "Manual") presetSelect.value = "Manual";
       debounceSendEqUpdate();
     });
-  });
-
-  clearBassSlider.addEventListener("input", () => {
-    updateEqLabels();
-    debounceSendEqUpdate();
   });
 
   const debounceSendEqUpdate = debounce(sendEqUpdate, 75);
@@ -299,8 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function sendEqUpdate() {
     const payload = {
       preset: presetSelect.value,
-      bands: eqBands.map(b => parseInt(b.slider.value, 10)),
-      clearBass: parseInt(clearBassSlider.value, 10)
+      bands: eqBands.map(b => parseInt(b.slider.value, 10))
     };
     invoke("set_equalizer", { payload }).then(updateWireConsole).catch(console.error);
   }
@@ -344,10 +371,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const bannerSteps = document.getElementById("banner-steps");
   const diagSummary = document.getElementById("diag-summary");
 
+  let lastStateStatus = "unknown";
+
   function applyDiagnostics(diag) {
     if (!diag) return;
 
-    statusDot.className = "status-dot";
+    // The RFCOMM control channel answering commands outranks the WinRT view, which
+    // cannot see the Sony service at all on this machine.
+    if (lastStateStatus === "Connected") {
+      if (connectionBanner) connectionBanner.style.display = "none";
+      statusDot.className = "status-dot connected";
+      connectionText.textContent = "Connected";
+      if (diagSummary) {
+        diagSummary.textContent = `Control channel live (${diag.audio_endpoints_count || 0} audio endpoints, Hands-Free ${diag.hands_free_active ? "active" : "idle"})`;
+        diagSummary.style.color = "var(--green)";
+      }
+      return;
+    }
     if (diag.status === "connected") {
       statusDot.classList.add("connected");
       connectionText.textContent = "Connected";
@@ -434,10 +474,156 @@ document.addEventListener("DOMContentLoaded", () => {
     invoke("get_connection_diagnostics").then(applyDiagnostics).catch(console.error);
   }
 
-  // Initial scan immediately on startup
+  // Device state binding: the headset is the source of truth.
+  // serde writes snake_case, and Rust unit/data enums are externally tagged
+  // ("NoiseCanceling" or { AmbientSound: { level, focus_on_voice } }).
+  function tagged(value) {
+    if (typeof value === "string") return { name: value, data: null };
+    if (value && typeof value === "object") {
+      const key = Object.keys(value)[0];
+      return { name: key, data: value[key] };
+    }
+    return { name: null, data: null };
+  }
+
+  function applyDeviceState(state) {
+    if (!state) return;
+
+    const caps = state.capabilities || {};
+    document.querySelectorAll("[data-cap]").forEach((el) => {
+      const known = caps[el.dataset.cap];
+      // undefined = not asked yet, true = answered, false = silent -> no such control on this model
+      if (known === false) {
+        el.classList.add("cap-hidden");
+        el.title = "Not supported by this headphone model";
+      } else {
+        el.classList.remove("cap-hidden");
+      }
+    });
+
+    const battery = state.battery || {};
+    if (battery.reported) {
+      const pct = Math.max(0, Math.min(100, battery.percentage || 0));
+      if (batteryPct) batteryPct.textContent = `${pct}%`;
+      if (batteryFill) batteryFill.style.width = `${pct}%`;
+      if (batteryStatus) {
+        batteryStatus.textContent = battery.charging ? `Charging • ${pct}%` : `Battery ${pct}% • MDR v1 RFCOMM`;
+      }
+    } else {
+      if (batteryPct) batteryPct.textContent = "--";
+      if (batteryFill) batteryFill.style.width = "0%";
+      if (batteryStatus) batteryStatus.textContent = "No battery reply from this model";
+    }
+
+    const status = tagged(state.status).name || "Disconnected";
+    lastStateStatus = status;
+    if (status === "Connected") {
+      statusDot.className = "status-dot connected";
+      connectionText.textContent = "Connected";
+      if (connectionBanner) connectionBanner.style.display = "none";
+    } else if (status === "Disconnected") {
+      statusDot.className = "status-dot disconnected";
+      connectionText.textContent = "Disconnected";
+    } else {
+      statusDot.className = "status-dot standby";
+      connectionText.textContent = status;
+    }
+    if (deviceNameEl && state.device_name) deviceNameEl.textContent = state.device_name;
+
+    const anc = tagged(state.anc);
+    setUiAncMode(anc.name || "NoiseCanceling", anc.data ? anc.data.level : undefined, anc.data ? anc.data.focus_on_voice : undefined);
+
+    const eq = state.equalizer || {};
+    if (Array.isArray(eq.bands) && eq.bands.length === eqBands.length) {
+      eq.bands.forEach((v, idx) => {
+        eqBands[idx].slider.value = v;
+      });
+      updateEqLabels();
+    }
+    if (eq.preset && (PRESETS[eq.preset] !== undefined || eq.preset === "Manual")) {
+      presetSelect.value = eq.preset;
+    }
+
+    const settings = state.settings || {};
+    const audio = settings.audio || {};
+    const toggle = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = !!value;
+    };
+    toggle("touch-sensor-toggle", settings.touch_sensor_enabled);
+    toggle("pause-toggle", settings.pause_when_removed);
+    toggle("speak-toggle", settings.speak_to_chat);
+    toggle("dsee-toggle", audio.dsee);
+    const dseeChip = document.getElementById("dsee-state-chip");
+    if (dseeChip) {
+      const on = audio.dsee === true;
+      dseeChip.textContent = on ? t("dsee_on") : t("dsee_off");
+      dseeChip.classList.toggle("on", on);
+    }
+    const btSelect = document.getElementById("bt-quality-select");
+    if (btSelect) btSelect.value = audio.stable_connection ? "stable" : "quality";
+    toggle("auto-off-toggle", settings.auto_power_off);
+  }
+
+  function refreshDeviceState() {
+    invoke("get_device_state").then(applyDeviceState).catch(() => {});
+  }
+
+  function applyProfileMatch(name) {
+  profileChips.forEach(chip => chip.classList.toggle('active', !!name && chip.dataset.profile === name));
+}
+
+// DSEE: el on/off viene del auricular; "working now" se deduce de que haya audio sonando
+// en Windows, porque el canal MDR no informa de que el DSP esté procesando.
+function applyAudioActivity(info) {
+  const stateChip = document.getElementById('dsee-state-chip');
+  const liveChip = document.getElementById('dsee-live-chip');
+  if (!stateChip || !liveChip) return;
+  const on = !!info.dsee;
+  stateChip.textContent = on ? t('dsee_on') : t('dsee_off');
+  stateChip.classList.toggle('on', on);
+  const live = on && !!info.playing;
+  liveChip.textContent = on
+    ? (live ? t('dsee_running') : (info.headset === false ? t('dsee_other_output') : t('dsee_idle')))
+    : '\u2014';
+  liveChip.classList.toggle('on', live);
+  liveChip.title = info.endpoint ? `${info.sessions || 0} sesiones \u00b7 ${info.endpoint}` : '';
+}
+
+function applyDashboardSnapshot(snap) {
+  if (!snap) return;
+  if (snap.state) applyDeviceState(snap.state);
+  applyProfileMatch(snap.active_profile || null);
+  if (snap.audio) applyAudioActivity(snap.audio);
+}
+
+function refreshDashboard() {
+  if (!window.__TAURI__ || !window.__TAURI__.core) return Promise.resolve();
+  return invoke('get_dashboard_snapshot').then(applyDashboardSnapshot).catch(() => {});
+}
+
+if (window.__TAURI__ && window.__TAURI__.event) {
+    window.__TAURI__.event.listen("state-changed", (evt) => applyDeviceState(evt.payload)).catch(() => {});
+    // El auricular decide qué perfil está activo: si ninguno coincide, ningún chip se ilumina.
+    window.__TAURI__.event.listen("profile-match", (evt) => applyProfileMatch(evt.payload)).catch(() => {});
+    window.__TAURI__.event.listen("audio-activity", (evt) => applyAudioActivity(evt.payload || {})).catch(() => {});
+  } else {
+    console.warn("Tauri bridge unavailable: enable app.withGlobalTauri");
+  }
+
+  const deviceNameEl = document.getElementById("device-name");
+
+  refreshDeviceState();
+  // The bootstrap handshake + inquiries take ~1.5 s, so poll again once they land.
+  setTimeout(refreshDeviceState, 1500);
+  setTimeout(refreshDeviceState, 4000);
+  refreshDashboard();
+  setInterval(refreshDashboard, 4000);
   refreshDiagnostics();
-  // Periodic poll every 5 seconds for live status changes
+  // Open the control channel on launch so the dashboard shows real values without pressing Reconnect
+  invoke("trigger_reconnect").then(() => refreshDeviceState()).catch(() => {});
   setInterval(refreshDiagnostics, 5000);
+  setInterval(refreshDeviceState, 10000);
 
   // Settings & Banner Navigation Buttons
   const openBtSettings = () => invoke("open_windows_settings", { page: "bluetooth" }).catch(console.error);
@@ -505,9 +691,69 @@ document.addEventListener("DOMContentLoaded", () => {
     invoke("set_touch_sensor", { enabled: e.target.checked }).then(updateWireConsole).catch(console.error);
   });
 
-  document.getElementById("auto-off-select").addEventListener("change", (e) => {
-    invoke("set_auto_off", { minutes: parseInt(e.target.value, 10) }).then(updateWireConsole).catch(console.error);
-  });
+  const pauseToggle = document.getElementById("pause-toggle");
+  if (pauseToggle) {
+    pauseToggle.addEventListener("change", (e) => {
+      invoke("set_pause_when_removed", { enabled: e.target.checked }).then(updateWireConsole).catch(console.error);
+    });
+  }
+
+  const dseeToggle = document.getElementById("dsee-toggle");
+  if (dseeToggle) {
+    dseeToggle.addEventListener("change", (e) => {
+      invoke("set_dsee", { enabled: e.target.checked }).then(updateWireConsole).catch(console.error);
+    });
+  }
+
+  const speakToggle = document.getElementById("speak-toggle");
+  if (speakToggle) {
+    speakToggle.addEventListener("change", (e) => {
+      invoke("set_speak_to_chat", { enabled: e.target.checked }).then(updateWireConsole).catch(console.error);
+    });
+  }
+
+  const btQualitySelect = document.getElementById("bt-quality-select");
+  if (btQualitySelect) {
+    btQualitySelect.addEventListener("change", (e) => {
+      invoke("set_bluetooth_quality", { stable: e.target.value === "stable" }).then(updateWireConsole).catch(console.error);
+    });
+  }
+
+  const btnRefreshState = document.getElementById("btn-refresh-state");
+  if (btnRefreshState) {
+    btnRefreshState.addEventListener("click", () => {
+      btnRefreshState.textContent = "Reading...";
+      invoke("refresh_state").then(() => {
+        refreshDeviceState();
+        btnRefreshState.textContent = "Re-read State";
+      }).catch(() => {
+        btnRefreshState.textContent = "Re-read State";
+      });
+    });
+  }
+
+  const btnPowerOff = document.getElementById("btn-power-off");
+  if (btnPowerOff) {
+    btnPowerOff.addEventListener("click", () => {
+      if (confirm("Power off the headphones? XMCompanion will close the Bluetooth link.")) {
+        invoke("power_off").then(updateWireConsole).catch(console.error);
+      }
+    });
+  }
+
+  const autoOffToggle = document.getElementById("auto-off-toggle");
+  if (autoOffToggle) {
+    autoOffToggle.addEventListener("change", (e) => {
+      invoke("set_auto_off", { enabled: e.target.checked }).then(updateWireConsole).catch(console.error);
+    });
+  }
+
+  const enforceA2dpToggle = document.getElementById("enforce-a2dp-toggle");
+  if (enforceA2dpToggle) {
+    enforceA2dpToggle.addEventListener("change", (e) => {
+      invoke("set_enforce_a2dp_auto", { enabled: e.target.checked }).catch(console.error);
+    });
+  }
 
   // Guided Tools & Maintenance
   const btnReopenWizard = document.getElementById("btn-reopen-wizard");

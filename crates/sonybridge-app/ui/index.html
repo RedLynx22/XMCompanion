@@ -53,7 +53,7 @@
     <div class="profile-bar">
       <span class="profile-bar-label" data-i18n="quick_profiles">Quick Sound Profiles:</span>
       <div class="profile-chips" id="profile-chips">
-        <button class="profile-chip active" data-profile="Focus (ANC + Excited)">Focus (ANC + Excited)</button>
+        <button class="profile-chip" data-profile="Focus (ANC + Excited)">Focus (ANC + Excited)</button>
         <button class="profile-chip" data-profile="Office / Calls (Ambient + Vocal)">Office / Calls (Ambient + Vocal)</button>
         <button class="profile-chip" data-profile="Cinema / Bass Boost">Cinema / Bass Boost</button>
         <button class="profile-chip" data-profile="Reference (Flat + ANC Off)">Reference (Flat + ANC Off)</button>
@@ -103,10 +103,17 @@
         <div class="card-header" style="margin-top: 1.35rem;">
           <h2 data-i18n="anc_title">Noise Canceling & Ambient Sound</h2>
         </div>
+
+        <div class="feature-status">
+          <span class="feature-label" data-i18n="dsee_status">DSEE upscaling</span>
+          <span class="feature-chip" id="dsee-state-chip">—</span>
+          <span class="feature-chip" id="dsee-live-chip">—</span>
+        </div>
+
         <div class="anc-controls">
           <div class="segmented-control" id="anc-modes">
             <button class="seg-btn active" data-mode="NoiseCanceling" data-i18n="mode_nc">Noise Canceling</button>
-            <button class="seg-btn" data-mode="WindNoiseReduction" data-i18n="mode_wind">Wind Reduction</button>
+            <button class="seg-btn" data-mode="WindNoiseReduction" data-cap="wind_reduction" data-i18n="mode_wind">Wind Reduction</button>
             <button class="seg-btn" data-mode="AmbientSound" data-i18n="mode_ambient">Ambient Sound</button>
             <button class="seg-btn" data-mode="Off" data-i18n="mode_off">Off</button>
           </div>
@@ -145,6 +152,7 @@
             <option value="TrebleBoost">Treble Boost</option>
             <option value="BassBoost">Bass Boost</option>
             <option value="Speech">Speech</option>
+            <option value="Manual">Manual (edited bands)</option>
             <option value="Custom1">Custom 1</option>
             <option value="Custom2">Custom 2</option>
           </select>
@@ -152,6 +160,11 @@
 
         <div class="eq-visualizer">
           <div class="eq-bands">
+            <div class="eq-band">
+              <span class="band-val" id="val-bass">+3</span>
+              <input type="range" min="-10" max="10" value="3" class="eq-slider" id="eq-bass" aria-label="Equalizer Bass Band" title="Bass (-10 to +10 dB)">
+              <span class="band-lbl">Bass</span>
+            </div>
             <div class="eq-band">
               <span class="band-val" id="val-400">-1</span>
               <input type="range" min="-10" max="10" value="-1" class="eq-slider" id="eq-400" aria-label="Equalizer 400 Hertz Band" title="400 Hz (-10 to +10 dB)">
@@ -177,14 +190,6 @@
               <input type="range" min="-10" max="10" value="1" class="eq-slider" id="eq-16k" aria-label="Equalizer 16 Kilohertz Band" title="16 kHz (-10 to +10 dB)">
               <span class="band-lbl">16k</span>
             </div>
-          </div>
-
-          <div class="clear-bass-container">
-            <div class="slider-header">
-              <span data-i18n="clear_bass">Clear Bass (DSP Sub-Bass)</span>
-              <span class="slider-value" id="clear-bass-val">+3</span>
-            </div>
-            <input type="range" min="-10" max="10" value="3" class="range-slider" id="clear-bass-slider" aria-label="Clear Bass DSP Sub-Bass Level" title="Clear Bass (-10 to +10)">
           </div>
         </div>
 
@@ -214,6 +219,17 @@
 
           <div class="setting-item">
             <div class="setting-text">
+              <h3>Auto-Enforce A2DP on (re)connect</h3>
+              <p>Every time the control link rebuilds, switch the Windows default render endpoint back to Stereo A2DP. Turn this off if you prefer to choose endpoints yourself.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="enforce-a2dp-toggle" aria-label="Auto-Enforce A2DP on reconnect">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-text">
               <h3 data-i18n="autostart_label">Launch XMCompanion on Windows Login</h3>
               <p>Registers XMCompanion in HKCU\...\CurrentVersion\Run (no administrator privileges required).</p>
             </div>
@@ -223,7 +239,7 @@
             </label>
           </div>
 
-          <div class="setting-item">
+          <div class="setting-item cap-row" data-cap="touch">
             <div class="setting-text">
               <h3>Earcup Touch Sensor Panel</h3>
               <p>Enable or lock right-earcup touch swipe gestures via MDR opcode 0xD8.</p>
@@ -234,18 +250,70 @@
             </label>
           </div>
 
+          <div class="setting-item cap-row" data-cap="pause_when_removed">
+            <div class="setting-text">
+              <h3>Pause When Removed</h3>
+              <p>Wear detection: stop audio when the headphones leave your head (MDR opcode 0xF6).</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pause-toggle" aria-label="Pause When Removed Toggle">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+
+          <div class="setting-item cap-row" data-cap="dsee">
+            <div class="setting-text">
+              <h3>DSEE / DSEE HX Upscaling</h3>
+              <p>Restores detail lost in compression when upscaling lossy audio (MDR opcode 0xE6).</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="dsee-toggle" aria-label="DSEE Toggle">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+
+          <div class="setting-item cap-row" data-cap="bluetooth_quality">
+            <div class="setting-text">
+              <h3>Bluetooth Connection Priority</h3>
+              <p>Choose sound quality (LDAC/high bitrate) or a stable connection on congested 2.4 GHz links.</p>
+            </div>
+            <select class="select-preset" id="bt-quality-select" aria-label="Bluetooth Connection Priority" title="Bluetooth Connection Priority">
+              <option value="quality">Sound quality</option>
+              <option value="stable">Stable connection</option>
+            </select>
+          </div>
+
+          <div class="setting-item cap-row" data-cap="speak_to_chat">
+            <div class="setting-text">
+              <h3>Speak-to-Chat</h3>
+              <p>Automatic ambient ducking when you start talking (XM4 and newer only).</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="speak-toggle" aria-label="Speak-to-Chat Toggle">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+
+          <div class="setting-item cap-row" data-cap="auto_power_off">
+            <div class="setting-text">
+              <h3>Auto-Power Off</h3>
+              <p>Turns the headset off after it is taken off and nothing is playing (MDR opcode 0x26 sub 0x05). The WH-1000XM3 answers this as on/off only; there is no minutes timer on this model.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="auto-off-toggle" aria-label="Auto-Power Off Toggle">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+
           <div class="setting-item">
             <div class="setting-text">
-              <h3>Auto-Power Off Idle Timer</h3>
-              <p>Configures headphone hardware shutdown timer when not worn or playing audio.</p>
+              <h3>Headset Power &amp; Re-read</h3>
+              <p>Power off the headset over RFCOMM, or re-read every setting from the device (handshake 00 00 + queries).</p>
             </div>
-            <select class="select-preset" id="auto-off-select" aria-label="Auto-Power Off Idle Timer" title="Select Auto-Power Off Idle Timer">
-              <option value="0">Do not turn off</option>
-              <option value="5">5 minutes</option>
-              <option value="30" selected>30 minutes</option>
-              <option value="60">1 hour</option>
-              <option value="180">3 hours</option>
-            </select>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button class="btn btn-secondary btn-sm" id="btn-refresh-state">Re-read State</button>
+              <button class="btn btn-secondary btn-sm" id="btn-power-off" style="color: #f87171;">Power Off Headset</button>
+            </div>
           </div>
 
           <div class="setting-item" style="border-top: 1px solid var(--border-subtle); padding-top: 1rem; margin-top: 0.5rem;">
@@ -334,7 +402,7 @@
           <button class="btn-close" id="btn-close-wizard" aria-label="Close Setup Guide" title="Close Setup Guide">&times;</button>
         </div>
         <p class="modal-intro">
-          XMCompanion brings native Noise Canceling, 5-Band Hardware EQ, and Anti-Hands-Free audio routing to your Sony WH-1000XM headphones on Windows 10/11.
+          XMCompanion brings native Noise Canceling, 6-Band Hardware EQ, and Anti-Hands-Free audio routing to your Sony WH-1000XM headphones on Windows 10/11.
         </p>
         <div class="wizard-steps">
           <div class="wizard-step">

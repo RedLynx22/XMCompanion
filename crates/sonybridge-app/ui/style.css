@@ -861,3 +861,38 @@ input:checked + .slider-toggle:before {
 .status-fine {
   color: var(--accent-gold);
 }
+
+/* Controls the headset never answered for are removed from the layout */
+.cap-hidden {
+  display: none !important;
+}
+
+/* Live feature states read from the headset / Windows audio stack */
+.feature-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1.1rem;
+  flex-wrap: wrap;
+}
+
+.feature-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.feature-chip {
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.feature-chip.on {
+  color: var(--accent-gold);
+  border-color: var(--accent-gold);
+  background: rgba(244, 176, 74, 0.12);
+}
