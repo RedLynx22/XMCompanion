@@ -405,8 +405,12 @@ async fn open_live_session(
     let devices = WindowsBluetoothManager::discover_paired_sony_devices()
         .await
         .map_err(|e| e.to_string())?;
+    // Prefer the connected headset: with several Sony devices paired, the first
+    // entry of the enumeration is not necessarily the one being worn.
     let device = devices
-        .first()
+        .iter()
+        .find(|d| d.is_connected)
+        .or_else(|| devices.first())
         .cloned()
         .ok_or_else(|| "No paired Sony headphone found".to_string())?;
 
@@ -447,7 +451,7 @@ async fn open_live_session(
     drop(stop);
 
     if enforce_a2dp {
-        let _ = AudioEndpointSanitizer::enforce_stereo_a2dp();
+        let _ = AudioEndpointSanitizer::enforce_stereo_a2dp(Some(&mac_str));
     }
 
     spawn_bootstrap(session.clone(), sm.clone(), app.clone());
@@ -887,9 +891,30 @@ async fn trigger_reconnect(
                     wire_hex: None,
                 });
             }
-            {
+            // Clear the slot under one lock hold: a concurrent watcher rebuild can
+            // install a live session between the check above and this clear, and
+            // wiping it would destroy the only working control channel.
+            let kept_live = {
                 let mut guard = state.session.lock().unwrap();
-                *guard = None;
+                let another_live = guard
+                    .as_ref()
+                    .map(|s| s.link.alive())
+                    .unwrap_or(false);
+                if !another_live {
+                    *guard = None;
+                }
+                another_live
+            };
+            if kept_live {
+                tracing::warn!("reconnect failed but a live session was installed during the attempt; keeping it");
+                push_state(&app, &state.sm);
+                return Ok(CommandResult {
+                    status: "ok".to_string(),
+                    message: Some("Another connection already owns the control channel".to_string()),
+                    wire_hex: None,
+                });
+            }
+            {
                 let mut sm = state.sm.lock().unwrap();
                 sm.state.reset_for_reconnect();
                 sm.state.status = ConnectionStatus::Disconnected;
@@ -905,9 +930,10 @@ async fn trigger_reconnect(
 }
 
 #[tauri::command]
-fn enforce_a2dp() -> CommandResult {
+fn enforce_a2dp(state: State<AppState>) -> CommandResult {
     let is_hands_free = AudioEndpointSanitizer::is_hands_free_active();
-    let switched = AudioEndpointSanitizer::enforce_stereo_a2dp();
+    let mac = state.sm.lock().unwrap().state.mac_address.clone();
+    let switched = AudioEndpointSanitizer::enforce_stereo_a2dp(mac.as_deref());
     tracing::info!(is_hands_free, ?switched, "Audio endpoint audit performed");
     CommandResult {
         status: "ok".to_string(),
@@ -1013,15 +1039,27 @@ fn spawn_link_watcher(
                         tracing::info!("{:?}", res.message);
                         was_connected = true;
                     } else if was_connected {
-                        {
-                            let mut guard = session_slot.lock().unwrap();
+                        // A concurrent reconnect (trigger_reconnect) can install a live
+                        // session while this attempt fails; check and clear under one
+                        // lock hold so a working channel is never wiped by mistake.
+                        let mut guard = session_slot.lock().unwrap();
+                        let another_live = guard
+                            .as_ref()
+                            .map(|s| s.link.alive())
+                            .unwrap_or(false);
+                        if !another_live {
                             *guard = None;
-                            let mut sm_guard = sm.lock().unwrap();
-                            sm_guard.state.reset_for_reconnect();
-                            sm_guard.state.status = ConnectionStatus::Disconnected;
                         }
-                        push_state(&app, &sm);
-                        was_connected = false;
+                        drop(guard);
+                        if !another_live {
+                            {
+                                let mut sm_guard = sm.lock().unwrap();
+                                sm_guard.state.reset_for_reconnect();
+                                sm_guard.state.status = ConnectionStatus::Disconnected;
+                            }
+                            push_state(&app, &sm);
+                            was_connected = false;
+                        }
                     }
                 }
 
@@ -1075,7 +1113,7 @@ fn main() {
         } else {
             sonybridge_windows::attach_parent_console();
             println!("Enforcing Windows Stereo (A2DP) default audio endpoint routing...");
-            match AudioEndpointSanitizer::enforce_stereo_a2dp() {
+            match AudioEndpointSanitizer::enforce_stereo_a2dp(None) {
                 Ok(msg) => println!("Success! Default audio routed: {}", msg),
                 Err(e) => eprintln!("Failed to enforce A2DP: {e}"),
             }
@@ -1211,7 +1249,7 @@ fn main() {
                         }
                     }
                     "enforce_a2dp" => {
-                        let _ = AudioEndpointSanitizer::enforce_stereo_a2dp();
+                        let _ = AudioEndpointSanitizer::enforce_stereo_a2dp(None);
                     }
                     "quit" => {
                         app.exit(0);
