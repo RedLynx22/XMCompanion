@@ -99,8 +99,19 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                                     let _ = channel.send(&ack.encode_wire());
                                     println!("t+{:06.1}s RX  DATA seq={} {} ({})", start.elapsed().as_secs_f32(), frame.seq_no, hex(&frame.payload), hex(&packet));
                                     if frame.payload.len() >= 3 && frame.payload[0] == 0x11 {
-                                        battery = Some(frame.payload[2]);
-                                        println!("           battery={:02X} -> {}%", frame.payload[2], decode_battery(frame.payload[2]));
+                                        // Same decoder as the app/core, so the monitor
+                                        // can never disagree with the dashboard about
+                                        // the level (the old local heuristic invented a
+                                        // x10 scale for raw <= 10 that no headset uses).
+                                        if let Ok(info) = commands::parse_battery_response(&frame.payload) {
+                                            battery = Some(info.percentage);
+                                            println!(
+                                                "           battery={:02X} -> {}%{}",
+                                                frame.payload[2],
+                                                info.percentage,
+                                                if info.charging { " charging" } else { "" }
+                                            );
+                                        }
                                     }
                                 }
                             }
@@ -180,19 +191,9 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
 
     println!(
         "monitor end rx={rx_count} tx={tx_count} battery={:?} silence_for={:.1}s socket_open={}",
-        battery.map(|b| decode_battery(b)),
+        battery,
         last_rx.elapsed().as_secs_f32(),
         channel.is_open()
     );
     Ok(())
-}
-
-fn decode_battery(raw: u8) -> u8 {
-    if raw <= 10 {
-        raw * 10
-    } else if raw == 0xFF {
-        100
-    } else {
-        raw
-    }
 }
