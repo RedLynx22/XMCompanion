@@ -1,94 +1,202 @@
-//! Diagnostic probe module for environment and hardware inspection.
-
+use crate::bluetooth::WindowsBluetoothManager;
+use crate::link::MdrLink;
+use crate::winsock::open_control_channel;
 use sonybridge_core::commands;
-use sonybridge_core::protocol::MdrFrame;
-use sonybridge_core::transport::Transport;
+use sonybridge_core::state::StateMachine;
+use std::time::{Duration, Instant};
 
-use crate::audio::AudioEndpointSanitizer;
-use crate::bluetooth::{WinRtRfcommTransport, WindowsBluetoothManager};
+#[derive(Debug, Clone)]
+pub struct ProbeResult {
+    pub device_name: String,
+    pub mac_address: String,
+    pub rfcomm_services_count: usize,
+    pub control_channel_open: bool,
+    pub handshake_ok: bool,
+    pub answered: Vec<String>,
+    pub silent: Vec<String>,
+    pub battery_percent: Option<u8>,
+    pub message: String,
+    pub troubleshooting_steps: Vec<String>,
+}
 
-/// Runs the full diagnostic probe against local Bluetooth devices and Core Audio endpoints.
-pub async fn run_diagnostic_probe() {
-    println!("=== XMCompanion Diagnostic Probe ===");
-    println!("\n[1/3] Scanning for paired Sony Bluetooth devices...");
-    match WindowsBluetoothManager::discover_paired_sony_devices().await {
-        Ok(devices) => {
-            if devices.is_empty() {
-                println!("  -> No paired Classic Bluetooth Sony audio headphones detected.");
-                // Check if BLE beacon was paired instead
-                if let Ok(ble_devices) =
-                    WindowsBluetoothManager::discover_paired_sony_ble_devices().await
-                {
-                    if let Some(ble_name) = ble_devices.first() {
-                        println!("  -> [!] Detected paired BLE beacon: '{ble_name}'");
-                        println!("  -> [!] IMPORTANT: '{ble_name}' is Bluetooth Low Energy only (no audio / no RFCOMM).");
-                        println!("  -> [!] Remedy: Put headphones in pairing mode (hold Power for 7s until 'Bluetooth pairing')");
-                        println!("         and select 'WH-1000XM3' (headphone icon, NOT LE_) in Windows Settings.");
-                    } else {
-                        println!("  -> Tip: Ensure your WH-1000XM3 is paired in Windows Settings.");
-                    }
-                } else {
-                    println!("  -> Tip: Ensure your WH-1000XM3 is paired in Windows Settings.");
-                }
-            } else {
-                println!("  -> Found {} paired device(s):", devices.len());
-                for d in &devices {
-                    println!(
-                        "     * Name: {}\n       MAC: {:012X}\n       Connected: {}\n       RFCOMM Services: {:?}",
-                        d.name, d.mac_address, d.is_connected, d.rfcomm_services
-                    );
-                }
-
-                if let Some(active) = devices.iter().find(|d| d.is_connected) {
-                    println!(
-                        "\n[2/3] Probing live RFCOMM MDR channel on {}...",
-                        active.name
-                    );
-                    let mut transport =
-                        WinRtRfcommTransport::with_mac(&active.name, active.mac_address);
-                    match transport.connect().await {
-                        Ok(()) => {
-                            println!("  -> RFCOMM StreamSocket connected!");
-                            let query = MdrFrame::new(0, commands::build_v1_battery_query());
-                            if transport.send(&query.encode_wire()).await.is_ok() {
-                                println!(
-                                    "  -> Sent MDR v1 Battery Query: {:02X?}",
-                                    query.encode_wire()
-                                );
-                            }
-                            let _ = transport.disconnect().await;
-                        }
-                        Err(e) => {
-                            println!("  -> RFCOMM connect note: {e}");
-                        }
-                    }
-                } else {
-                    println!("\n[2/3] Skipping live RFCOMM handshake (headphones currently powered off / disconnected).");
-                }
-            }
+/// Open the Sony control channel over WinSock, run the v1 handshake and one
+/// inquiry per feature, and report what the headset actually answers.
+pub async fn run_diagnostic_probe() -> ProbeResult {
+    let devices = match WindowsBluetoothManager::discover_paired_sony_devices().await {
+        Ok(list) => list,
+        Err(err) => {
+            return ProbeResult {
+                device_name: "None".to_string(),
+                mac_address: "N/A".to_string(),
+                rfcomm_services_count: 0,
+                control_channel_open: false,
+                handshake_ok: false,
+                answered: Vec::new(),
+                silent: Vec::new(),
+                battery_percent: None,
+                message: format!("Bluetooth enumeration failed: {err}"),
+                troubleshooting_steps: vec![
+                    "Open Windows Bluetooth settings and confirm the headset is paired"
+                        .to_string(),
+                    "Turn Bluetooth off and on again in Windows settings".to_string(),
+                ],
+            };
         }
-        Err(e) => {
-            println!("  -> Bluetooth scan error: {e}");
+    };
+
+    let device = match devices.iter().find(|d| d.is_connected).or(devices.first()) {
+        Some(device) => device.clone(),
+        None => {
+            return ProbeResult {
+                device_name: "None".to_string(),
+                mac_address: "N/A".to_string(),
+                rfcomm_services_count: 0,
+                control_channel_open: false,
+                handshake_ok: false,
+                answered: Vec::new(),
+                silent: Vec::new(),
+                battery_percent: None,
+                message: "No paired Sony headphones found in Windows Bluetooth devices".to_string(),
+                troubleshooting_steps: vec![
+                    "Pair the headset in Windows Settings -> Bluetooth & devices".to_string(),
+                    "Make sure the headset is powered on and not connected to another device"
+                        .to_string(),
+                ],
+            };
+        }
+    };
+
+    let steps = troubleshooting_steps();
+
+    let channel = match open_control_channel(device.mac_address, false) {
+        Ok(channel) => channel,
+        Err(err) => {
+            return ProbeResult {
+                device_name: device.name.clone(),
+                mac_address: format!("{:012X}", device.mac_address),
+                rfcomm_services_count: device.rfcomm_services.len(),
+                control_channel_open: false,
+                handshake_ok: false,
+                answered: Vec::new(),
+                silent: Vec::new(),
+                battery_percent: None,
+                message: format!("Sony control channel unreachable: {err}"),
+                troubleshooting_steps: steps,
+            };
+        }
+    };
+
+    let (mut link, frames_rx) = MdrLink::open(channel);
+
+    let mut sm = StateMachine::new();
+    let payloads = sm.build_bootstrap_frames();
+
+    // The link serializes commands and waits for each ACK, so the burst is paced
+    // by the headset itself.
+    for payload in payloads {
+        if link.send(&payload).is_err() {
+            break;
         }
     }
 
-    println!("\n[3/3] Inspecting Windows Core Audio endpoints...");
-    match AudioEndpointSanitizer::enumerate_render_endpoints() {
-        Ok(endpoints) => {
-            println!("  -> Found {} active render endpoint(s):", endpoints.len());
-            for ep in &endpoints {
-                let tag = if ep.is_hands_free {
-                    "[Hands-Free AG - Degraded Quality]"
-                } else {
-                    "[Stereo / Normal]"
-                };
-                let def = if ep.is_default { " (DEFAULT)" } else { "" };
-                println!("     * {tag}{def} {}", ep.id);
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < deadline {
+        match frames_rx.recv_timeout(Duration::from_millis(250)) {
+            Ok(frame) => {
+                if sm.handle_incoming_frame(&frame).is_err() {
+                    tracing::warn!("Malformed frame in diagnostic probe");
+                }
             }
-        }
-        Err(e) => {
-            println!("  -> Audio endpoint enumeration error: {e}");
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                sm.expire_pending();
+                if !sm.has_pending() {
+                    break;
+                }
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
-    println!("\n=== Diagnostic Probe Completed ===");
+
+    sm.expire_pending();
+    link.shutdown();
+
+    let features = [
+        "battery",
+        "anc",
+        "equalizer",
+        "eq_bands",
+        "dsee",
+        "bluetooth_quality",
+        "touch",
+        "pause_when_removed",
+        "auto_power_off",
+        "speak_to_chat",
+    ];
+    let answered: Vec<String> = features
+        .iter()
+        .filter(|f| sm.state.capabilities.is_supported(f))
+        .map(|f| f.to_string())
+        .collect();
+    let silent: Vec<String> = features
+        .iter()
+        .filter(|f| sm.state.capabilities.is_supported(f) == false)
+        .map(|f| f.to_string())
+        .collect();
+
+    let handshake_ok = sm.channel_alive();
+    let battery_percent = if sm.state.battery.reported {
+        Some(sm.state.battery.percentage)
+    } else {
+        None
+    };
+
+    let message = if handshake_ok {
+        format!(
+            "Control channel open, {} of {} feature inquiries answered",
+            answered.len(),
+            answered.len() + silent.len()
+        )
+    } else {
+        "Control channel opened but the headset never answered the handshake".to_string()
+    };
+
+    ProbeResult {
+        device_name: device.name.clone(),
+        mac_address: format!("{:012X}", device.mac_address),
+        rfcomm_services_count: device.rfcomm_services.len(),
+        control_channel_open: true,
+        handshake_ok,
+        answered,
+        silent,
+        battery_percent,
+        message,
+        troubleshooting_steps: if handshake_ok { Vec::new() } else { steps },
+    }
+}
+
+fn troubleshooting_steps() -> Vec<String> {
+    vec![
+        "Make sure the headset is connected to this PC in Windows Bluetooth settings".to_string(),
+        "Disconnect the headset from your phone (the control channel answers the device that is connected)".to_string(),
+        "Power the headset off and on again, then retry".to_string(),
+        "Remove and re-pair the headset if the control channel stays unreachable".to_string(),
+    ]
+}
+
+/// Keep the command helpers referenced so the probe stays the single source of
+/// truth for what the headset answers.
+pub fn bootstrap_payloads() -> Vec<Vec<u8>> {
+    let mut sm = StateMachine::new();
+    sm.build_bootstrap_frames()
+        .into_iter()
+        .map(|payload| {
+            let frame = sm.build_v1_set(payload);
+            frame.payload
+        })
+        .collect()
+}
+
+/// Expose the v1 command builder for CLI experiments.
+pub fn v1_battery_query() -> Vec<u8> {
+    commands::build_v1_battery_query()
 }

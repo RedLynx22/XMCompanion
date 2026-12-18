@@ -1,8 +1,9 @@
 use thiserror::Error;
 use windows::core::{GUID, HSTRING, PCWSTR};
 use windows::Win32::Media::Audio::{
-    eCommunications, eConsole, eMultimedia, eRender, ERole, IMMDeviceEnumerator,
-    MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive,
+    AudioSessionStateInactive, ERole, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator,
+    DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -23,6 +24,86 @@ pub struct AudioEndpoint {
     pub name: String,
     pub is_hands_free: bool,
     pub is_default: bool,
+}
+
+/// Sessions on the default render endpoint right now: `active_sessions` are audible,
+/// `silent_sessions` exist but play nothing (Windows reports Active/Inactive/Expired).
+/// `device_path`/`description` come from the endpoint's registry properties so the app can
+/// tell whether the default endpoint is actually the Sony headset (`{...},2` carries the
+/// BTHENUM path with the MAC, `{...},6` the device description).
+#[derive(Debug, Clone, Default)]
+pub struct AudioActivity {
+    pub endpoint_id: String,
+    pub active_sessions: u32,
+    pub silent_sessions: u32,
+    pub description: Option<String>,
+    pub device_path: Option<String>,
+}
+
+impl AudioActivity {
+    /// True when the render endpoint is the Bluetooth device with this MAC address.
+    pub fn is_device(&self, mac_uppercase: &str) -> bool {
+        self.device_path
+            .as_deref()
+            .map(|p| p.to_uppercase().contains(mac_uppercase))
+            .unwrap_or(false)
+    }
+
+    /// Label for the UI tooltip: description when known, endpoint id otherwise.
+    pub fn label(&self) -> String {
+        self.description
+            .clone()
+            .unwrap_or_else(|| self.endpoint_id.clone())
+    }
+}
+
+/// Read a REG_SZ value from `HKLM\...\MMDevices\Audio\Render\{guid}\Properties`.
+fn render_property(endpoint_guid: &str, value_name: &str) -> Option<String> {
+    use windows::Win32::System::Registry::{
+        RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_NONE,
+    };
+
+    let path = format!(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{endpoint_guid}\Properties"
+    );
+    // SAFETY: reads a registry value into a caller-owned buffer; the key handle is closed
+    // right after the query and no pointer outlives this function.
+    unsafe {
+        let mut key = HKEY::default();
+        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(&path), 0, KEY_READ, &mut key).is_err()
+        {
+            key = HKEY::default();
+            if RegOpenKeyExW(
+                HKEY_LOCAL_MACHINE,
+                &HSTRING::from(&path),
+                0,
+                KEY_READ | windows::Win32::System::Registry::KEY_WOW64_64KEY,
+                &mut key,
+            )
+            .is_err()
+            {
+                return None;
+            }
+        }
+        let mut buffer = vec![0u16; 1024];
+        let mut len_bytes = (buffer.len() * 2) as u32;
+        let mut kind = REG_NONE;
+        let ok = RegQueryValueExW(
+            key,
+            &HSTRING::from(value_name),
+            None,
+            Some(&mut kind),
+            Some(buffer.as_mut_ptr() as *mut u8),
+            Some(&mut len_bytes),
+        )
+        .is_ok();
+        let _ = windows::Win32::System::Registry::RegCloseKey(key);
+        if !ok || len_bytes < 2 {
+            return None;
+        }
+        let chars = (len_bytes as usize / 2).min(buffer.len());
+        Some(String::from_utf16_lossy(&buffer[..chars]).trim_end_matches('\0').to_string())
+    }
 }
 
 /// Undocumented Windows Core Audio `IPolicyConfig` vtable for programmatic default audio endpoint switching.
@@ -119,6 +200,69 @@ impl AudioEndpointSanitizer {
                 .any(|e| e.is_hands_free && (e.is_default || endpoints.len() > 1)),
             Err(_) => false,
         }
+    }
+
+    /// What the default render endpoint is doing right now: how many of its audio
+    /// sessions are audible. The MDR control channel has no "DSP is processing" opcode,
+    /// so this is how the app decides that DSEE is actually running.
+    pub fn audio_activity() -> Option<AudioActivity> {
+        // SAFETY: COM is initialised on this thread and released before returning; every
+        // interface is dropped inside the closure, and the endpoint id is freed with
+        // CoTaskMemFree.
+        unsafe {
+            let com_init = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let activity = Self::audio_activity_inner();
+            if com_init.is_ok() {
+                CoUninitialize();
+            }
+            activity
+        }
+    }
+
+    unsafe fn audio_activity_inner() -> Option<AudioActivity> {
+        let enumerator: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let device = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia).ok()?;
+
+        let endpoint_id = device
+            .GetId()
+            .ok()
+            .map(|pwstr| {
+                let s = pwstr.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(pwstr.as_ptr() as *const _));
+                s
+            })
+            .unwrap_or_default();
+
+        let manager: IAudioSessionManager2 = device.Activate(CLSCTX_ALL, None).ok()?;
+        let sessions = manager.GetSessionEnumerator().ok()?;
+        let count = sessions.GetCount().ok()?;
+
+        let mut active_sessions = 0u32;
+        let mut silent_sessions = 0u32;
+        for index in 0..count {
+            let Ok(session) = sessions.GetSession(index) else { continue };
+            let Ok(state) = session.GetState() else { continue };
+            if state == AudioSessionStateActive {
+                active_sessions += 1;
+            } else if state == AudioSessionStateInactive {
+                silent_sessions += 1;
+            }
+        }
+
+        let guid = endpoint_id
+            .split('.')
+            .last()
+            .unwrap_or(&endpoint_id)
+            .to_string();
+
+        Some(AudioActivity {
+            endpoint_id,
+            active_sessions,
+            silent_sessions,
+            description: render_property(&guid, "{b3f8fa53-0004-438e-9003-51a46e139bfc},6"),
+            device_path: render_property(&guid, "{b3f8fa53-0004-438e-9003-51a46e139bfc},2"),
+        })
     }
 
     /// Programmatically set the first non-Hands-Free Stereo A2DP endpoint as the Windows default

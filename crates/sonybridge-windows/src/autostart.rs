@@ -16,7 +16,8 @@ impl AutostartManager {
                 .status();
 
             let exe_path = std::env::current_exe().map_err(|e| e.to_string())?;
-            let quoted = format!("\"{}\"", exe_path.display());
+            // `--minimized` keeps a login launch inside the system tray.
+            let quoted = format!("\"{}\" --minimized", exe_path.display());
             let status = Command::new("reg")
                 .args([
                     "add",
@@ -44,6 +45,29 @@ impl AutostartManager {
                 .args(["delete", RUN_REG_KEY, "/v", LEGACY_APP_VALUE_NAME, "/f"])
                 .status();
             Ok(())
+        }
+    }
+
+    /// True when the HKCU Run entry already carries `flag` (e.g. `--minimized`).
+    pub fn has_flag(flag: &str) -> bool {
+        Command::new("reg")
+            .args(["query", RUN_REG_KEY, "/v", APP_VALUE_NAME])
+            .output()
+            .map(|o| Self::decode_output(&o.stdout).contains(flag))
+            .unwrap_or(false)
+    }
+
+    /// `reg.exe` answers in UTF-16 when attached to a console and in the ANSI code page
+    /// otherwise, so probe the byte pattern instead of assuming one of them.
+    fn decode_output(bytes: &[u8]) -> String {
+        if bytes.starts_with(&[0xFF, 0xFE]) || bytes.get(1) == Some(&0) {
+            let units: Vec<u16> = bytes
+                .chunks(2)
+                .map(|c| u16::from_le_bytes([c[0], c.get(1).copied().unwrap_or(0)]))
+                .collect();
+            String::from_utf16_lossy(&units)
+        } else {
+            String::from_utf8_lossy(bytes).into_owned()
         }
     }
 
