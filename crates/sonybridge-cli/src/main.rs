@@ -98,7 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("[{:10}] {:9} {}", status, def, ep.id);
             }
         }
-        Commands::EnforceA2dp => match AudioEndpointSanitizer::enforce_stereo_a2dp() {
+        Commands::EnforceA2dp => match AudioEndpointSanitizer::enforce_stereo_a2dp(None) {
             Ok(id) => println!("Successfully enforced Stereo A2DP default endpoint: {id}"),
             Err(e) => println!("Could not enforce Stereo A2DP endpoint: {e}"),
         },

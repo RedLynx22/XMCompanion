@@ -16,6 +16,8 @@ pub enum AudioError {
     Com(#[from] windows::core::Error),
     #[error("Endpoint not found: {0}")]
     NotFound(String),
+    #[error("Could not switch the default endpoint for role(s): {0}")]
+    SwitchFailed(String),
 }
 
 #[derive(Debug, Clone)]
@@ -24,6 +26,9 @@ pub struct AudioEndpoint {
     pub name: String,
     pub is_hands_free: bool,
     pub is_default: bool,
+    /// Registry `DEVPKEY_DevicePath`-style property (`{b3f8fa53-...},2`): carries
+    /// the BTHENUM container path, including the headset MAC for Bluetooth devices.
+    pub device_path: Option<String>,
 }
 
 /// Sessions on the default render endpoint right now: `active_sessions` are audible,
@@ -168,6 +173,9 @@ impl AudioEndpointSanitizer {
                                 || lower_id.contains("bthhfenum")
                                 || lower_id.contains("0000111e");
                             let is_default = !default_id.is_empty() && id == default_id;
+                            let guid = id.split('.').last().unwrap_or(&id).to_string();
+                            let device_path =
+                                render_property(&guid, "{b3f8fa53-0004-438e-9003-51a46e139bfc},2");
 
                             endpoints.push(AudioEndpoint {
                                 id: id.clone(),
@@ -178,6 +186,7 @@ impl AudioEndpointSanitizer {
                                 },
                                 is_hands_free,
                                 is_default,
+                                device_path,
                             });
                         }
                     }
@@ -265,20 +274,53 @@ impl AudioEndpointSanitizer {
         })
     }
 
-    /// Programmatically set the first non-Hands-Free Stereo A2DP endpoint as the Windows default
-    /// for Console, Multimedia, and Communications roles via `IPolicyConfig`.
-    pub fn enforce_stereo_a2dp() -> Result<String, AudioError> {
+    /// Set the Windows default render endpoint for Console, Multimedia, and
+    /// Communications roles via `IPolicyConfig`.
+    ///
+    /// Target selection: prefer the Bluetooth (BTHENUM) endpoint whose device path
+    /// contains `preferred_mac`; on a desktop the "first non-Hands-Free" endpoint
+    /// is often the onboard analog output, so a plain first-match silently moved
+    /// the default to the wrong device.
+    ///
+    /// The three `SetDefaultEndpoint` HRESULTs are checked: a silent false success
+    /// (the UI claiming "Enforced A2DP" while the default never moved) is worse
+    /// than an honest error.
+    pub fn enforce_stereo_a2dp(preferred_mac: Option<&str>) -> Result<String, AudioError> {
         let endpoints = Self::enumerate_render_endpoints()?;
-        let target = endpoints
-            .iter()
-            .find(|e| !e.is_hands_free)
+        let mac_upper = preferred_mac.map(|m| m.to_uppercase());
+
+        let mut best: Option<&AudioEndpoint> = None;
+        let mut best_score = 0u8;
+        for endpoint in endpoints.iter().filter(|e| !e.is_hands_free) {
+            let path = endpoint
+                .device_path
+                .as_deref()
+                .map(|p| p.to_uppercase())
+                .unwrap_or_default();
+            let mut score = 0u8;
+            if path.contains("BTHENUM") {
+                score += 1;
+            }
+            if mac_upper
+                .as_deref()
+                .is_some_and(|mac| path.contains(mac))
+            {
+                score += 2;
+            }
+            if score > best_score {
+                best_score = score;
+                best = Some(endpoint);
+            }
+        }
+        let target = best
             .ok_or_else(|| AudioError::NotFound("No Stereo A2DP render endpoint found".into()))?;
 
         // SAFETY: Uses CoCreateInstance with CLSID_PolicyConfigClient and IID_IPolicyConfig,
         // invokes SetDefaultEndpoint for all three audio roles, and releases the COM interface
         // prior to CoUninitialize().
-        unsafe {
+        let failed_roles = unsafe {
             let com_init = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let mut failed = Vec::new();
             {
                 let mut raw_ptr: *mut core::ffi::c_void = core::ptr::null_mut();
                 let hr = windows::Win32::System::Com::CoCreateInstance(
@@ -295,15 +337,30 @@ impl AudioEndpointSanitizer {
                     let hstr = HSTRING::from(&target.id);
                     let pcwstr = PCWSTR(hstr.as_ptr());
 
-                    let _ = ((*vtbl).set_default_endpoint)(raw_ptr, pcwstr, eConsole);
-                    let _ = ((*vtbl).set_default_endpoint)(raw_ptr, pcwstr, eMultimedia);
-                    let _ = ((*vtbl).set_default_endpoint)(raw_ptr, pcwstr, eCommunications);
+                    let roles = [
+                        (eConsole, "console"),
+                        (eMultimedia, "multimedia"),
+                        (eCommunications, "communications"),
+                    ];
+                    for (role, name) in roles {
+                        let res = ((*vtbl).set_default_endpoint)(raw_ptr, pcwstr, role);
+                        if !res.is_ok() {
+                            failed.push(name.to_string());
+                        }
+                    }
                     let _ = ((*vtbl).base.Release)(raw_ptr);
+                } else {
+                    failed.push("IPolicyConfig unavailable".to_string());
                 }
             }
             if com_init.is_ok() {
                 CoUninitialize();
             }
+            failed
+        };
+
+        if !failed_roles.is_empty() {
+            return Err(AudioError::SwitchFailed(failed_roles.join(", ")));
         }
 
         Ok(target.id.clone())
