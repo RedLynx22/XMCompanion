@@ -1,6 +1,6 @@
 # Operating Rules & Instructions for GitHub Copilot
 
-> **Repository:** `https://github.com/DooperDrew/xmcompanion`  
+> **Repository:** `https://github.com/RedLynx22/xmcompanion`  
 > **Role of GitHub Copilot:** Worker Subagent / Fast Draft Implementer  
 > **Lead Orchestrator & Sole Committer:** Antigravity (Local Lead Agent)
 
@@ -73,7 +73,7 @@ Every contribution by Copilot MUST respect the non-functional requirements defin
 Never assume standard toolchains (`cargo`, `rustup`) are globally present in subshell `$env:PATH`. On Windows PowerShell, always prepend `$env:USERPROFILE\.cargo\bin` to `$env:PATH`. When writing files, force UTF-8 without BOM (`[System.IO.File]::WriteAllText(..., [System.Text.UTF8Encoding]::new($false))` or `Set-Content -Encoding utf8`) and set `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` before capturing external CLI stdout.
 
 ### Single-Binary Distribution & Setup Ergonomics:
-Maintain single-binary architecture (`xmcompanion-app.exe` dispatches GUI, CLI diagnostic probe, setup, or uninstaller based on invocation flags) and stage standalone installer `SonyBridge-Setup.exe` alongside clean portable packages. Never commit build artifacts to git.
+Maintain single-binary architecture (`xmcompanion-app.exe` dispatches GUI, CLI diagnostic probe, setup, or uninstaller based on invocation flags) and stage standalone installer `XMCompanion-Setup.exe` alongside clean portable packages. Never commit build artifacts to git.
 
 ### Verification Gate (Must Pass 100% Locally):
 Before submitting a Draft PR or marking an implementation complete, run the project verification gate:

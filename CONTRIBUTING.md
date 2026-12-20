@@ -1,6 +1,6 @@
-# Contributing to SonyBridge
+# Contributing to XMCompanion
 
-Thank you for your interest in contributing to **SonyBridge**! This project follows a spec-first, agent-ready development methodology designed to support seamless collaboration between human developers, local AI pair programmers (Antigravity), and cloud worker agents (GitHub Copilot).
+Thank you for your interest in contributing to **XMCompanion**! This project follows a spec-first, agent-ready development methodology designed to support seamless collaboration between human developers, local AI pair programmers (Antigravity), and cloud worker agents (GitHub Copilot).
 
 ---
 

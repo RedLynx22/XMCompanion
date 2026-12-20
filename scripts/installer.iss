@@ -4,8 +4,8 @@
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
-#define MyAppPublisher "DooperDrew & XMCompanion Contributors"
-#define MyAppURL "https://github.com/DooperDrew/xmcompanion"
+#define MyAppPublisher "RedLynx22"
+#define MyAppURL "https://github.com/RedLynx22/xmcompanion"
 #define MyAppExeName "XMCompanion.exe"
 #define MyCliExeName "XMCompanion-cli.exe"
 #define CargoAppBin "xmcompanion-app.exe"

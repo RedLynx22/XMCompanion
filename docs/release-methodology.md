@@ -2,7 +2,7 @@
 
 ## 1. Semantic Versioning (SemVer)
 
-| Component | Increment Trigger | Examples in SonyBridge |
+| Component | Increment Trigger | Examples in XMCompanion |
 |---|---|---|
 | **MAJOR** (`X.0.0`) | Breaking architecture shifts, incompatible config schema changes, or graduation to production `v1.0.0`. | `v1.0.0`: General availability release after physical WH-1000XM3/XM4/XM5 hardware sign-off. |
 | **MINOR** (`0.X.0`) | New backward-compatible features, UX enhancements, installers, or additional Sony headphone models. | `v0.2.0`: Real WH-1000XM3 MDR v1 byte-stuffed protocol, `IPolicyConfig` A2DP enforcer, 3-tab UI, Sound Profiles, WinForms Setup Wizard, WinGet/Scoop manifests.<br/>`v0.3.0`: Single unified executable (`xmcompanion-app probe`), standalone installer (`SonyBridge-Setup.exe`), dynamic tray telemetry, in-app maintenance tools, and automated accessibility hardening (`ui-qa-tester`). |
@@ -33,9 +33,9 @@ sequenceDiagram
     Lead->>Build: 2. Run Verification Gate (fmt, clippy, test, build --release)
     Build-->>Lead: PASS (100% tests & lints clean)
     Lead->>Build: 3. Run package-release.ps1 & generate-manifests.ps1
-    Build-->>Repo: dist/SonyBridge-vX.Y.Z-windows-x64.zip + WinGet/Scoop manifests
+    Build-->>Repo: dist/XMCompanion-vX.Y.Z-portable.zip + WinGet/Scoop manifests
     Lead->>Git: 4. git commit & git push origin main
-    Lead->>GH: 5. gh release create vX.Y.Z dist/SonyBridge-vX.Y.Z-windows-x64.zip
+    Lead->>GH: 5. gh release create vX.Y.Z dist/XMCompanion-vX.Y.Z-portable.zip
     GH-->>Lead: Release Published Live with Portable .zip
 ```
 
@@ -59,14 +59,14 @@ cargo build --workspace --release
 .\scripts\generate-manifests.ps1 -Version "X.Y.Z"
 ```
 This produces:
-1. `dist/SonyBridge-v<version>-windows-x64.zip` containing:
+1. `dist/XMCompanion-v<version>-portable.zip` containing:
    - `xmcompanion-app.exe` & `xmcompanion-cli.exe`
    - `locales/` (`en.toml`, `it.toml`)
    - `setup-wizard.ps1` & `setup.cmd` (Zero-elevation WinForms GUI + `-Silent` + `-NoGui` wizard)
    - `install.ps1`, `uninstall.ps1`, & `installer.iss`
    - `user-guide.md`, `README.md`, `CHANGELOG.md`, `LICENSE`
-2. **WinGet Manifests:** `packaging/winget/manifests/d/DooperDrew/SonyBridge/<version>/` (`DooperDrew.SonyBridge.yaml`, `.installer.yaml`, `.locale.en-US.yaml`) + singleton `packaging/winget/DooperDrew.SonyBridge.yaml`.
-3. **Scoop Manifest:** `packaging/scoop/sonybridge.json` (auto-populated with latest SHA256 hash and release download URL).
+2. **WinGet Manifests:** `packaging/winget/manifests/r/RedLynx22/XMCompanion/<version>/` (`RedLynx22.XMCompanion.yaml`, `.installer.yaml`, `.locale.en-US.yaml`) + singleton `packaging/winget/RedLynx22.XMCompanion.yaml`.
+3. **Scoop Manifest:** `packaging/scoop/xmcompanion.json` (auto-populated with latest SHA256 hash and release download URL).
 
 ### Step 4: Git Commit & Push
 ```powershell
@@ -77,6 +77,6 @@ git push origin main
 
 ### Step 5: GitHub Release Publication
 ```powershell
-gh release create vX.Y.Z "dist\SonyBridge-vX.Y.Z-windows-x64.zip" --title "SonyBridge vX.Y.Z — <Title>" --notes "..." --latest
+gh release create vX.Y.Z "dist\XMCompanion-vX.Y.Z-portable.zip" --title "XMCompanion vX.Y.Z — <Title>" --notes "..." --latest
 ```
 *(In addition, pushing a `v*` tag triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml) in GitHub Actions.)*

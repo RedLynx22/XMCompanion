@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or enhancement for SonyBridge
+description: Suggest an idea or enhancement for XMCompanion
 labels: [enhancement]
 body:
   - type: textarea

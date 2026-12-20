@@ -11,7 +11,7 @@ assignees: ""
 - **Headphone Firmware Version (if known):** [e.g. v4.5.2]
 - **Bluetooth Adapter / Connection:** [e.g. Intel AX210 Bluetooth 5.3]
 - **Windows OS Version:** [e.g. Windows 11 23H2 x64, Windows 10 22H2 x64]
-- **SonyBridge Version:** [e.g. v0.2.0]
+- **XMCompanion Version:** [e.g. v0.2.0]
 
 ### Verification Checklist (Milestone M9)
 - [ ] `xmcompanion-cli.exe probe` discovers paired Sony headphone and lists RFCOMM service UUID (`96cc203e-5068-46ad-b32d-396ceebe3928` or `956c7b26-d49a-4ba8-b03f-b17d393cb6e2`)

@@ -2,7 +2,7 @@
 
 > **Audience:** AI Engineers, System Architects, Open-Source Contributors, and Autonomous Agents.  
 > **Status:** Canonical Methodology Guide.  
-> **Repository:** `https://github.com/DooperDrew/sonybridge`
+> **Repository:** `https://github.com/RedLynx22/xmcompanion`
 
 ---
 
@@ -96,7 +96,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\manage-worktree.ps1 -Action R
 
 ## 4. Cloud Multi-Agent Collaboration: GitHub Copilot Agent Integration
 
-In addition to local Antigravity subagents, SonyBridge provides a first-class workflow for **GitHub Copilot Agent** in GitHub Cloud or IDE.
+In addition to local Antigravity subagents, XMCompanion provides a first-class workflow for **GitHub Copilot Agent** in GitHub Cloud or IDE.
 
 ```mermaid
 sequenceDiagram

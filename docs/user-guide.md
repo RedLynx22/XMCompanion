@@ -49,21 +49,21 @@ XMCompanion fixes all of these problems while maintaining strict system integrit
 Install directly using the official Windows Package Manager:
 ```powershell
 # Install from official WinGet community repository:
-winget install DooperDrew.SonyBridge
+winget install RedLynx22.XMCompanion
 
 # Or install directly from the local repository manifest:
-winget install --manifest packaging/winget/manifests/d/DooperDrew/SonyBridge/0.3.0/
+winget install --manifest packaging/winget/manifests/r/RedLynx22/XMCompanion/0.4.0/
 ```
 
 ### Method 2: Scoop Package Manager
-Install via Scoop for clean user-space installation, `sonybridge` / `xmcompanion-cli` command aliases, and Start Menu shortcuts:
+Install via Scoop for clean user-space installation, `xmcompanion-cli` command alias, and Start Menu shortcuts:
 ```powershell
-scoop install https://raw.githubusercontent.com/DooperDrew/sonybridge/main/packaging/scoop/sonybridge.json
+scoop install https://raw.githubusercontent.com/RedLynx22/xmcompanion/main/packaging/scoop/xmcompanion.json
 ```
 
 ### Method 3: Guided Windows Setup Wizard (Zero-Elevation GUI)
 XMCompanion provides a single standalone installer (`XMCompanion-Setup.exe`) and a zero-elevation graphical Windows Setup Wizard:
-1. Download **[`XMCompanion-Setup.exe`](https://github.com/DooperDrew/sonybridge/releases/download/v0.3.0/XMCompanion-Setup.exe)** or **[`XMCompanion-v0.3.0-windows-x64.zip`](https://github.com/DooperDrew/sonybridge/releases/download/v0.3.0/XMCompanion-v0.3.0-windows-x64.zip)** from [GitHub Releases](https://github.com/DooperDrew/sonybridge/releases/latest).
+1. Download **[`XMCompanion-Setup.exe`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-Setup.exe)** or **[`XMCompanion-v0.4.0-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip)** from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
 2. Run **`XMCompanion-Setup.exe`** (or extract the archive and run `setup.cmd` / `setup-wizard.ps1`).
 3. The graphical setup wizard allows you to:
    - Select your installation directory (default: `%LOCALAPPDATA%\Programs\XMCompanion`, no Administrator privileges needed).
@@ -85,7 +85,7 @@ For unattended, console, or scripted environments:
 ```
 
 ### Method 4: Portable Run (No Installation Required)
-1. Download and extract [`XMCompanion-v0.3.0-portable.zip`](https://github.com/DooperDrew/sonybridge/releases/download/v0.3.0/XMCompanion-v0.3.0-portable.zip) (or [`XMCompanion-v0.3.0-windows-x64.zip`](https://github.com/DooperDrew/sonybridge/releases/download/v0.3.0/XMCompanion-v0.3.0-windows-x64.zip)) into any folder (e.g., `C:\Tools\XMCompanion` or a USB drive).
+1. Download and extract [`XMCompanion-v0.4.0-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip) into any folder (e.g., `C:\Tools\XMCompanion` or a USB drive).
 2. Double-click **`XMCompanion.exe`** (or run `.\XMCompanion.exe probe` in terminal).
 3. The XMCompanion headphone icon appears in your Windows System Tray (notification area next to the clock) and opens the control dashboard.
 
@@ -162,8 +162,8 @@ At the top of the **Dashboard & EQ** tab, click any Sound Profile chip to config
 
 Open the **🪟 Windows & Power** tab to manage Windows OS integration and hardware power settings:
 - **Enforce High-Res Stereo (A2DP) Now:** Enumerates active Windows Core Audio render endpoints via `IMMDeviceEnumerator`, locates your Sony **Stereo (`A2DP`)** endpoint, and invokes `IPolicyConfig::SetDefaultEndpoint` across `eConsole`, `eMultimedia`, and `eCommunications` roles so Windows immediately stops routing audio through the muffled `Hands-Free AG Audio` (`HFP`) device.
-- **Auto-Switch A2DP on Connect:** Automatically enforces Stereo A2DP whenever SonyBridge connects to your headphones.
-- **Start with Windows:** Registers or removes `SonyBridge` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+- **Auto-Switch A2DP on Connect:** Automatically enforces Stereo A2DP whenever XMCompanion connects to your headphones.
+- **Start with Windows:** Registers or removes `XMCompanion` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 - **Auto-Power Off (`0x28`):** Configure headphone idle shutdown (`5 min`, `30 min`, `1 hour`, `3 hours`, or `Do not turn off`).
 - **Right-Ear Touch Sensor Panel (`0xD8`):** Enable or lock the capacitive touch panel on the right earcup to prevent accidental pauses or track skips.
 
@@ -207,7 +207,7 @@ Follow these steps when validating physical WH-1000XM3 hardware (tracked in [Mil
 ## 12. Troubleshooting
 
 - **Headphones Connected in Windows, but RFCOMM Connect Uses Mock Fallback:**
-  Ensure the mobile *Sony | Headphones Connect* app on your phone is not actively holding the Bluetooth RFCOMM control socket open (the WH-1000XM3 only allows one active MDR control socket at a time). Disconnect the phone app or toggle Bluetooth off/on on the phone, then click **Connect RFCOMM** in SonyBridge.
+  Ensure the mobile *Sony | Headphones Connect* app on your phone is not actively holding the Bluetooth RFCOMM control socket open (the WH-1000XM3 only allows one active MDR control socket at a time). Disconnect the phone app or toggle Bluetooth off/on on the phone, then click **Connect RFCOMM** in XMCompanion.
 - **Audio Still Sounds Muffled During a Voice Call:**
   Click **Enforce High-Res Stereo (A2DP)** in the **Windows & Power** tab, and ensure your communication app (Discord/Teams/Zoom) uses your desk/laptop microphone rather than `Headset Microphone (WH-1000XM3 Hands-Free AG Audio)`.
 
@@ -239,4 +239,4 @@ If you ran `XMCompanion.exe` portably without installing:
 
 ---
 
-*SonyBridge is free and open-source software licensed under the [MIT License](../LICENSE).*
+*XMCompanion is free and open-source software licensed under the [MIT License](../LICENSE).*

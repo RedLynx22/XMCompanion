@@ -79,7 +79,7 @@ crates/
 │       ├── lib.rs
 │       ├── bluetooth.rs           # WinRtRfcommTransport over RfcommDeviceService & StreamSocket (DataWriter/DataReader)
 │       ├── audio.rs               # AudioEndpointSanitizer (IMMDeviceEnumerator + IPolicyConfig::SetDefaultEndpoint)
-│       └── autostart.rs           # AutostartManager for HKCU\Software\Microsoft\Windows\CurrentVersion\Run\SonyBridge
+│       └── autostart.rs           # AutostartManager for HKCU\Software\Microsoft\Windows\CurrentVersion\Run\XMCompanion
 │
 ├── xmcompanion-cli/                # Headless diagnostic CLI & A2DP enforcer
 │   └── src/

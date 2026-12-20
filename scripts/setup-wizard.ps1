@@ -274,16 +274,16 @@ function Install-XMCompanionPackage {
 
     Set-ItemProperty -Path $UninstallKey -Name "DisplayName" -Value "XMCompanion (Sony Headphones Companion for Windows)"
     Set-ItemProperty -Path $UninstallKey -Name "DisplayVersion" -Value $Version
-    Set-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "DooperDrew & XMCompanion Contributors"
+    Set-ItemProperty -Path $UninstallKey -Name "Publisher" -Value "RedLynx22"
     Set-ItemProperty -Path $UninstallKey -Name "InstallLocation" -Value $DestinationDir
     Set-ItemProperty -Path $UninstallKey -Name "DisplayIcon" -Value "$DestinationDir\XMCompanion.exe,0"
     Set-ItemProperty -Path $UninstallKey -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$DestinationDir\uninstall.ps1`""
     Set-ItemProperty -Path $UninstallKey -Name "QuietUninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$DestinationDir\uninstall.ps1`" -Silent"
     Set-ItemProperty -Path $UninstallKey -Name "InstallDate" -Value ((Get-Date).ToString("yyyyMMdd"))
     Set-ItemProperty -Path $UninstallKey -Name "EstimatedSize" -Value $EstimatedKB -Type DWord
-    Set-ItemProperty -Path $UninstallKey -Name "URLInfoAbout" -Value "https://github.com/DooperDrew/xmcompanion"
-    Set-ItemProperty -Path $UninstallKey -Name "HelpLink" -Value "https://github.com/DooperDrew/xmcompanion/issues"
-    Set-ItemProperty -Path $UninstallKey -Name "URLUpdateInfo" -Value "https://github.com/DooperDrew/xmcompanion/releases"
+    Set-ItemProperty -Path $UninstallKey -Name "URLInfoAbout" -Value "https://github.com/RedLynx22/xmcompanion"
+    Set-ItemProperty -Path $UninstallKey -Name "HelpLink" -Value "https://github.com/RedLynx22/xmcompanion/issues"
+    Set-ItemProperty -Path $UninstallKey -Name "URLUpdateInfo" -Value "https://github.com/RedLynx22/xmcompanion/releases"
     Set-ItemProperty -Path $UninstallKey -Name "NoModify" -Value 1 -Type DWord
     Set-ItemProperty -Path $UninstallKey -Name "NoRepair" -Value 1 -Type DWord
 
