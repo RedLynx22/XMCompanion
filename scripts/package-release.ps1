@@ -101,25 +101,21 @@ if (-not (Test-Path $CliExe)) { throw "Missing release binary: $CliExe" }
 Write-Host "  - Found application binary: $AppExe" -ForegroundColor Green
 Write-Host "  - Found diagnostic binary:  $CliExe" -ForegroundColor Green
 
-# 3. Create standalone setup executable and stage binaries into dedicated version folder
-Write-Host "`n[3/6] Staging single-file installer & binaries into dist\v$Version\..." -ForegroundColor Cyan
+# 3. Stage release binaries into the dedicated version folder
+Write-Host "`n[3/6] Staging release binaries into dist\v$Version\..." -ForegroundColor Cyan
 $SetupExeName = "XMCompanion-Setup.exe"
 $VersionedSetupExeName = "XMCompanion-v$Version-Setup.exe"
 
 # Stage the application binary under its product name (XMCompanion.exe) and the
-# diagnostic CLI as XMCompanion-cli.exe. Legacy sonybridge-* copies are dropped.
+# diagnostic CLI as XMCompanion-cli.exe.
 Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir "XMCompanion.exe") -Force
 Copy-Item -Path $CliExe -Destination (Join-Path $VersionDistDir "XMCompanion-cli.exe") -Force
-Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir $SetupExeName) -Force
-Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir $VersionedSetupExeName) -Force
 
-# Publish the installer to the root dist/ folder (the release uploads it).
-Copy-Item -Path $AppExe -Destination (Join-Path $DistRoot $SetupExeName) -Force
+Write-Host "  - Staged application binary: $VersionDistDir\XMCompanion.exe" -ForegroundColor Green
+Write-Host "  - Staged diagnostic CLI:     $VersionDistDir\XMCompanion-cli.exe" -ForegroundColor Green
 
-Write-Host "  - Staged standalone installer: $VersionDistDir\$SetupExeName" -ForegroundColor Green
-
-# 4. Optional Inno Setup compilation
-Write-Host "`n[4/6] Checking for Inno Setup compiler (iscc.exe)..." -ForegroundColor Cyan
+# 4. Build the standalone Inno Setup installer (the release publishes this)
+Write-Host "`n[4/6] Building standalone Inno Setup installer..." -ForegroundColor Cyan
 $CandidateIscc = @(
     (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
     "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe",
@@ -129,27 +125,32 @@ $CandidateIscc = @(
 )
 $IsccExe = $CandidateIscc | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $InstallerIss = Join-Path $ScriptDir "installer.iss"
+$PublishedSetup = Join-Path $DistRoot $SetupExeName   # dist/XMCompanion-Setup.exe (the release uploads this)
 
 if ($IsccExe -and (Test-Path $InstallerIss)) {
     Write-Host "  Found Inno Setup compiler: $IsccExe" -ForegroundColor Green
-    Write-Host "  Compiling Inno Setup installer..." -ForegroundColor Cyan
-    & $IsccExe "/DMyAppVersion=$Version" $InstallerIss
-    if ($LASTEXITCODE -eq 0) {
-        $CompiledSetup = Join-Path $DistRoot "XMCompanion-v$Version-Setup.exe"
-        if (-not (Test-Path $CompiledSetup)) {
-            $CompiledSetup = Join-Path $DistRoot "SonyBridge-v$Version-Setup.exe"
-        }
-        if (Test-Path $CompiledSetup) {
-            Copy-Item -Path $CompiledSetup -Destination (Join-Path $VersionDistDir $VersionedSetupExeName) -Force
-            $SetupItem = Get-Item $CompiledSetup
-            $SetupSizeMB = [math]::Round($SetupItem.Length / 1MB, 2)
-            Write-Host "  Built Inno Setup installer: $CompiledSetup ($SetupSizeMB MB)" -ForegroundColor Green
-        }
-    } else {
-        Write-Warning "Inno Setup compilation exited with code $LASTEXITCODE"
+    Write-Host "  Compiling installer.iss -> $PublishedSetup ..." -ForegroundColor Cyan
+    # Run iscc from the script folder so installer.iss relative paths (..\dist, ..\target)
+    # resolve against the repository root regardless of the caller's working directory.
+    Push-Location $ScriptDir
+    try {
+        & $IsccExe "/DMyAppVersion=$Version" $InstallerIss
+    } finally {
+        Pop-Location
     }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+    }
+    if (-not (Test-Path $PublishedSetup)) {
+        throw "Inno Setup reported success but $PublishedSetup was not produced."
+    }
+    # Keep a versioned copy inside dist/v$Version for traceability.
+    Copy-Item -Path $PublishedSetup -Destination (Join-Path $VersionDistDir $VersionedSetupExeName) -Force
+    $SetupItem = Get-Item $PublishedSetup
+    $SetupSizeMB = [math]::Round($SetupItem.Length / 1MB, 2)
+    Write-Host "  Built standalone installer: $PublishedSetup ($SetupSizeMB MB)" -ForegroundColor Green
 } else {
-    Write-Host "  Inno Setup compiler not found; standalone single-file installer and PowerShell wizard active." -ForegroundColor Gray
+    Write-Warning "Inno Setup compiler (iscc.exe) not found. The standalone installer ($SetupExeName) was NOT built. Install Inno Setup 6 (e.g. 'choco install innosetup'); the portable ZIP is still produced."
 }
 
 # 5. Assemble clean portable package & copy standalone assets into dist\v$Version\
@@ -219,6 +220,11 @@ Write-Host "`n==================================================" -ForegroundCol
 Write-Host "       RELEASE PACKAGING COMPLETE SUCCESS         " -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green
 Write-Host "Dedicated Folder: $VersionDistDir" -ForegroundColor Yellow
-Write-Host "Installer:        $VersionDistDir\$SetupExeName" -ForegroundColor Yellow
+if (Test-Path $PublishedSetup) {
+    Write-Host "Installer:        $PublishedSetup" -ForegroundColor Yellow
+    Write-Host "Installer (ver.): $VersionDistDir\$VersionedSetupExeName" -ForegroundColor Yellow
+} else {
+    Write-Host "Installer:        (not built - Inno Setup unavailable)" -ForegroundColor Yellow
+}
 Write-Host "App Binary:       $VersionDistDir\XMCompanion.exe" -ForegroundColor Yellow
 Write-Host "Archive:          $ZipPath ($SizeMB MB)" -ForegroundColor Yellow

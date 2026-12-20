@@ -22,11 +22,13 @@ AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={localappdata}\Programs\XMCompanion
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
+; Show the "Select Destination Location" page so the user can choose the install path.
+DisableDirPage=no
 ; Zero Administrator elevation required (per-user install into %LOCALAPPDATA%)
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
-OutputBaseFilename=XMCompanion-v{#MyAppVersion}-Setup
+OutputBaseFilename=XMCompanion-Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
