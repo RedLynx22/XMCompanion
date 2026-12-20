@@ -64,7 +64,7 @@ Name: "{autodesktop}\XMCompanion"; Filename: "{app}\{#MyAppExeName}"; WorkingDir
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "XMCompanion"; ValueData: """{app}\{#MyAppExeName}"""; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch XMCompanion"; Flags: nowait postinstall skipifsilent checked
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch XMCompanion"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\*.log"
