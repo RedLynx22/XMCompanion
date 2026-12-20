@@ -11,7 +11,7 @@
 | Audio Endpoint Control | Windows Core Audio COM API (`IMMDeviceEnumerator`, `IPolicyConfig`) | Native user-mode COM interface for enumerating audio render endpoints and enforcing Stereo (`A2DP`) across Console, Multimedia, and Communications roles. |
 | Startup Integration | Windows Registry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) | Per-user logon autostart without requiring UAC Administrator elevation. |
 | UI Frontend | Vanilla HTML5 / CSS3 / ES6 JS (3-Tab Glassmorphic Flyout) | Zero heavy bundler overhead, instant rendering, live hexadecimal wire inspector, and bilingual EN/IT dictionary support. |
-| Build, Packaging & CI | Cargo workspace + PowerShell packaging (`package-release.ps1`, `setup-wizard.ps1`, `generate-manifests.ps1`) + GitHub Actions (`ci.yml`, `release.yml`) | Deterministic builds, zero-elevation WinForms setup wizard, and automated WinGet/Scoop manifest generation. |
+| Build, Packaging & CI | Cargo workspace + PowerShell packaging (`package-release.ps1`, `setup-wizard.ps1`) + GitHub Actions (`ci.yml`, `release.yml`) | Deterministic builds, zero-elevation WinForms setup wizard. |
 
 ---
 

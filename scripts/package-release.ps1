@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Builds and packages XMCompanion into a distributable portable ZIP archive, standalone setup executable, and generates WinGet/Scoop manifests.
+    Builds and packages XMCompanion into a distributable portable ZIP archive, standalone setup executable.
 
 .DESCRIPTION
     Compiles the workspace in release mode, validates artifacts, creates a single standalone installer (XMCompanion-Setup.exe),
     assembles a clean portable bundle (XMCompanion-v<Version>-portable.zip),
     creates an isolated per-version distribution folder (dist/v<Version>/) containing all standalone executables,
-    scripts, and archives for seamless testing, and updates WinGet and Scoop manifests.
+    scripts, and archives for seamless testing.
 
 .PARAMETER Version
     Override the version string. If omitted, extracted from workspace Cargo.toml.
@@ -79,7 +79,7 @@ $ZipPath = Join-Path $VersionDistDir "$PortableName.zip"
 
 # 1. Build workspace in release mode
 if (-not $SkipBuild) {
-    Write-Host "`n[1/6] Building workspace in release mode..." -ForegroundColor Cyan
+    Write-Host "`n[1/5] Building workspace in release mode..." -ForegroundColor Cyan
     $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
     cargo build --workspace --release
     if ($LASTEXITCODE -ne 0) {
@@ -87,11 +87,11 @@ if (-not $SkipBuild) {
     }
     Write-Host "Release compilation succeeded." -ForegroundColor Green
 } else {
-    Write-Host "`n[1/6] Skipping build as requested (-SkipBuild)..." -ForegroundColor Yellow
+    Write-Host "`n[1/5] Skipping build as requested (-SkipBuild)..." -ForegroundColor Yellow
 }
 
 # 2. Verify release binaries and assets
-Write-Host "`n[2/6] Verifying release binaries and assets..." -ForegroundColor Cyan
+Write-Host "`n[2/5] Verifying release binaries and assets..." -ForegroundColor Cyan
 $ReleaseDir = Join-Path $RepoRoot "target\release"
 $AppExe = Join-Path $ReleaseDir "xmcompanion-app.exe"
 $CliExe = Join-Path $ReleaseDir "xmcompanion-cli.exe"
@@ -102,7 +102,7 @@ Write-Host "  - Found application binary: $AppExe" -ForegroundColor Green
 Write-Host "  - Found diagnostic binary:  $CliExe" -ForegroundColor Green
 
 # 3. Stage release binaries into the dedicated version folder
-Write-Host "`n[3/6] Staging release binaries into dist\v$Version\..." -ForegroundColor Cyan
+Write-Host "`n[3/5] Staging release binaries into dist\v$Version\..." -ForegroundColor Cyan
 $SetupExeName = "XMCompanion-Setup.exe"
 $VersionedSetupExeName = "XMCompanion-v$Version-Setup.exe"
 
@@ -115,7 +115,7 @@ Write-Host "  - Staged application binary: $VersionDistDir\XMCompanion.exe" -For
 Write-Host "  - Staged diagnostic CLI:     $VersionDistDir\XMCompanion-cli.exe" -ForegroundColor Green
 
 # 4. Build the standalone Inno Setup installer (the release publishes this)
-Write-Host "`n[4/6] Building standalone Inno Setup installer..." -ForegroundColor Cyan
+Write-Host "`n[4/5] Building standalone Inno Setup installer..." -ForegroundColor Cyan
 $CandidateIscc = @(
     (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
     "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe",
@@ -154,7 +154,7 @@ if ($IsccExe -and (Test-Path $InstallerIss)) {
 }
 
 # 5. Assemble clean portable package & copy standalone assets into dist\v$Version\
-Write-Host "`n[5/6] Creating portable ZIP packages and copying scripts into dist\v$Version\..." -ForegroundColor Cyan
+Write-Host "`n[5/5] Creating portable ZIP packages and copying scripts into dist\v$Version\..." -ForegroundColor Cyan
 if (Test-Path $StageDir) { Remove-Item -Path $StageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
 
@@ -209,12 +209,6 @@ $ZipInfo = Get-Item $ZipPath
 $SizeMB = [math]::Round($ZipInfo.Length / 1MB, 2)
 Write-Host "  - Portable package created: $ZipPath ($SizeMB MB)" -ForegroundColor Green
 
-# 6. Auto-generate WinGet and Scoop package manifests
-Write-Host "`n[6/6] Generating distribution manifests (WinGet & Scoop)..." -ForegroundColor Cyan
-$ManifestGen = Join-Path $ScriptDir "generate-manifests.ps1"
-if (Test-Path $ManifestGen) {
-    & $ManifestGen -Version $Version -ArchivePath $ZipPath
-}
 
 Write-Host "`n==================================================" -ForegroundColor Green
 Write-Host "       RELEASE PACKAGING COMPLETE SUCCESS         " -ForegroundColor Green

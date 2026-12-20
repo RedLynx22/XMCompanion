@@ -8,10 +8,10 @@ Welcome to the **XMCompanion** support guide! Whether you need help pairing your
 
 Before opening an issue, check if your question is covered in our documentation:
 
-- 📖 **[User Guide & Manual](docs/user-guide.md)** — Complete installation methods (WinGet, Scoop, Guided Setup Wizard, Portable ZIP), ANC/Ambient controls, 5-Band EQ, A2DP audio routing, and uninstallation.
+- 📖 **[User Guide & Manual](docs/user-guide.md)** — Complete installation methods (Guided Setup Wizard, Portable ZIP), ANC/Ambient controls, 5-Band EQ, A2DP audio routing, and uninstallation.
 - 🪄 **[Guided Setup Wizard](scripts/setup-wizard.ps1)** — Zero-elevation Windows Forms graphical installer (`setup.cmd` / `setup-wizard.ps1`).
 - 🧪 **[Hardware QA Verification Matrix](docs/06-qa-and-validation.md)** — Empirical hardware test protocols for Sony WH-1000XM3 / XM4 / XM5 headphones.
-- 📦 **[Package Distribution & WinGet](docs/release-methodology.md)** — Installation via WinGet, Scoop, or portable ZIP.
+- 📦 **[Package Distribution & Releases](docs/release-methodology.md)** — Installation via the guided setup wizard or portable ZIP from GitHub Releases.
 - 🤝 **[Community & Ecosystem Roadmap](docs/08-community-and-growth-strategy.md)** — Multi-model Sony expansion plan (`WH-1000XM3`, `WH-1000XM4`, `WH-1000XM5`, `WF-1000XM5`, `LinkBuds`).
 
 ---

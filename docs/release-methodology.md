@@ -33,7 +33,7 @@ sequenceDiagram
     Lead->>Build: 2. Run Verification Gate (fmt, clippy, test, build --release)
     Build-->>Lead: PASS (100% tests & lints clean)
     Lead->>Build: 3. Run package-release.ps1 & generate-manifests.ps1
-    Build-->>Repo: dist/XMCompanion-vX.Y.Z-portable.zip + WinGet/Scoop manifests
+    Build-->>Repo: dist/XMCompanion-vX.Y.Z-portable.zip
     Lead->>Git: 4. git commit & git push origin main
     Lead->>GH: 5. gh release create vX.Y.Z dist/XMCompanion-vX.Y.Z-portable.zip
     GH-->>Lead: Release Published Live with Portable .zip

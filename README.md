@@ -15,7 +15,7 @@
 
 <br/>
 
-| 📖 [User Guide](docs/user-guide.md) | 🪄 [Setup Wizard](scripts/setup-wizard.ps1) | 🧪 [Hardware QA](docs/06-qa-and-validation.md) | 📦 [WinGet & Releases](docs/release-methodology.md) | 🤝 [Community Plan](docs/08-community-and-growth-strategy.md) | 🤖 [Architecture](docs/multi-agent-methodology.md) |
+| 📖 [User Guide](docs/user-guide.md) | 🪄 [Setup Wizard](scripts/setup-wizard.ps1) | 🧪 [Hardware QA](docs/06-qa-and-validation.md) | 📦 [Releases](docs/release-methodology.md) | 🤝 [Community Plan](docs/08-community-and-growth-strategy.md) | 🤖 [Architecture](docs/multi-agent-methodology.md) |
 |:---:|:---:|:---:|:---:|:---:|:---:|
 
 </div>
@@ -60,25 +60,9 @@ Sony's flagship wireless headphones (**WH-1000XM3**, **WH-1000XM4**, **WH-1000XM
 
 ## 📥 Download & Installation
 
-XMCompanion requires **no administrator privileges** and provides four flexible installation and distribution channels:
+XMCompanion requires **no administrator privileges** and provides two flexible installation options:
 
-### Option 1: Microsoft WinGet (Recommended)
-Install directly using the official Windows Package Manager:
-```powershell
-# Install latest release from WinGet community repository:
-winget install RedLynx22.XMCompanion
-
-# Or install directly from the local repository manifest:
-winget install --manifest packaging/winget/manifests/r/RedLynx22/XMCompanion/0.4.0/
-```
-
-### Option 2: Scoop Package Manager
-Install via Scoop for automatic `PATH` management (`xmcompanion` and `xmcompanion-cli` shims) and easy updates:
-```powershell
-scoop install https://raw.githubusercontent.com/RedLynx22/xmcompanion/main/packaging/scoop/xmcompanion.json
-```
-
-### Option 3: Guided Windows Setup Wizard (Zero-Elevation GUI)
+### Option 1: Guided Windows Setup Wizard (Zero-Elevation GUI)
 1. Download the standalone installer ([**`XMCompanion-Setup.exe`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-Setup.exe)) or portable bundle ([**`XMCompanion-v0.4.0-portable.zip`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip)) from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
 2. Run **`XMCompanion-Setup.exe`** (or extract the ZIP and double-click `setup.cmd` / `setup-wizard.ps1`).
 3. The progressive setup wizard lets you:
@@ -100,7 +84,7 @@ scoop install https://raw.githubusercontent.com/RedLynx22/xmcompanion/main/packa
 .\uninstall.ps1 -Silent -PurgeData
 ```
 
-### Option 4: Portable ZIP (No Installation Required)
+### Option 2: Portable ZIP (No Installation Required)
 1. Download and extract [`XMCompanion-v0.4.0-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip).
 2. Double-click **`XMCompanion.exe`** (or run `.\XMCompanion.exe probe` for headless diagnostics).
 3. The headphone tray icon appears immediately in the Windows notification area. Zero registry keys touched—runs cleanly from any local folder or USB drive.
@@ -156,9 +140,8 @@ cargo build --workspace --release
 # 2. Run headless diagnostic probe
 cargo run -p xmcompanion-cli -- probe
 
-# 3. Package portable release archive (.zip) & generate WinGet/Scoop manifests
+# 3. Package portable release archive (.zip)
 .\scripts\package-release.ps1 -Version "0.3.0" -SkipBuild
-.\scripts\generate-manifests.ps1 -Version "0.3.0"
 ```
 
 ---

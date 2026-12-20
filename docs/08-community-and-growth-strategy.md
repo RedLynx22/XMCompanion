@@ -1,6 +1,6 @@
 # 08 — Community Growth, Distribution & Multi-Model Roadmap
 
-This document serves as the **strategic master plan and distribution guide** for **XMCompanion** across Windows package managers and the Sony wireless audio ecosystem.
+This document serves as the **strategic master plan and distribution guide** for **XMCompanion**, distributed through GitHub Releases and the Sony wireless audio ecosystem.
 
 ---
 
@@ -8,10 +8,9 @@ This document serves as the **strategic master plan and distribution guide** for
 
 ```mermaid
 flowchart TD
-    subgraph PHASE1["Phase 1: Frictionless Distribution (Completed in v0.2.0)"]
-        P1["WinGet Package Manifests (winget install RedLynx22.XMCompanion)"]
-        P2["Scoop Bucket Manifest (packaging/scoop/xmcompanion.json)"]
-        P3["Zero-Elevation WinForms Setup Wizard (setup.cmd / setup-wizard.ps1)"]
+    subgraph PHASE1["Phase 1: Frictionless Distribution (GitHub Releases)"]
+        P1["Standalone Setup Wizard (XMCompanion-Setup.exe / setup-wizard.ps1)"]
+        P2["Zero-Build Portable ZIP (XMCompanion-vX.Y.Z-portable.zip)"]
     end
 
     subgraph PHASE2["Phase 2: Empirical Hardware Validation (Milestone M9)"]
@@ -33,26 +32,7 @@ flowchart TD
 
 ## 2. Pillar 1: Frictionless Distribution Channels
 
-### 2.1 Microsoft WinGet (`winget install RedLynx22.XMCompanion`)
-- **Status:** Official `1.9.0` multi-file manifests (`RedLynx22.XMCompanion.yaml`, `.installer.yaml`, `.locale.en-US.yaml`) and singleton manifest generated in [`packaging/winget/`](../packaging/winget/) via [`scripts/generate-manifests.ps1`](../scripts/generate-manifests.ps1).
-- **Local Installation & Validation:**
-  ```powershell
-  winget validate --manifest .\packaging\winget\manifests\r\RedLynx22\XMCompanion\0.4.0\
-  winget install --manifest .\packaging\winget\manifests\r\RedLynx22\XMCompanion\0.4.0\
-  ```
-- **Upstream Submission to `microsoft/winget-pkgs`:**
-  1. Fork [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs).
-  2. Copy `packaging/winget/manifests/r/RedLynx22/XMCompanion/0.4.0/` into `manifests/r/RedLynx22/XMCompanion/0.4.0/`.
-  3. Open a Pull Request to `microsoft/winget-pkgs`.
-
-### 2.2 Scoop Package Manager
-- **Status:** Manifest generated in [`packaging/scoop/xmcompanion.json`](../packaging/scoop/xmcompanion.json) with automated SHA256 hash and `autoupdate` rules.
-- **Direct Installation:**
-  ```powershell
-  scoop install https://raw.githubusercontent.com/RedLynx22/xmcompanion/main/packaging/scoop/xmcompanion.json
-  ```
-
-### 2.3 Zero-Build Portable Release ZIP & Setup Wizard
+### 2.1 GitHub Releases: Portable ZIP & Setup Wizard
 Every GitHub Release attaches `XMCompanion-v<version>-portable.zip` containing:
 - `xmcompanion-app.exe` — Native Windows 10/11 system tray companion
 - `xmcompanion-cli.exe` — Headless Bluetooth RFCOMM & Core Audio diagnostic CLI
