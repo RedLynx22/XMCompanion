@@ -2,6 +2,16 @@
 
 All notable changes to **XMCompanion** are documented in this file.
 
+## [0.5.0] - 2026-12-20
+
+
+### Added
+
+- **ui**: Live A2DP codec indicator + GitHub update checker
+
+
+
+
 ## [0.4.0] - 2026-12-20
 
 
