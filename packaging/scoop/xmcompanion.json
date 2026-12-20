@@ -6,7 +6,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip",
-            "hash": "fe399ec99c52feb511cbc64df0155b8fb6cbb5ce1a13d9024af4089e693ecc21"
+            "hash": "b0029ef8e408dc03bb8794a9faa1a95ba31d8efd216e6e582e31c7d0a0e2216a"
         }
     },
     "bin": [

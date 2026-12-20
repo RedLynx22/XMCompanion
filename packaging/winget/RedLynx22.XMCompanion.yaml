@@ -19,4 +19,4 @@ Installers:
       - RelativeFilePath: XMCompanion-cli.exe
         PortableCommandAlias: xmcompanion-cli
     InstallerUrl: https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip
-    InstallerSha256: FE399EC99C52FEB511CBC64DF0155B8FB6CBB5CE1A13D9024AF4089E693ECC21
+    InstallerSha256: B0029EF8E408DC03BB8794A9FAA1A95BA31D8EFD216E6E582E31C7D0A0E2216A
