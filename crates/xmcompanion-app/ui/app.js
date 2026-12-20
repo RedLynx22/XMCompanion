@@ -1,4 +1,4 @@
-// XMCompanion v0.3.0 UI Controller
+// XMCompanion UI Controller
 
 const invoke = window.__TAURI__ ? window.__TAURI__.core.invoke : async (cmd, args) => {
   console.log(`[Mock Tauri Invoke] ${cmd}`, args);
@@ -7,6 +7,18 @@ const invoke = window.__TAURI__ ? window.__TAURI__.core.invoke : async (cmd, arg
     wire_hex: "3E 0C 01 00 00 00 08 68 02 01 01 02 01 00 00 8C 3C"
   };
 };
+
+// Render the compiled app version (from Cargo.toml) into the header badge and footer, so
+// the displayed version always matches the build instead of a hardcoded string.
+function renderAppVersion() {
+  invoke("get_app_version").then((version) => {
+    if (typeof version !== "string" || !version) return;
+    const badge = document.getElementById("ver-badge");
+    if (badge) badge.textContent = `v${version}`;
+    const footer = document.getElementById("ver-footer");
+    if (footer) footer.textContent = `v${version}`;
+  }).catch(() => {});
+}
 
 const I18N = {
   en: {
@@ -126,6 +138,9 @@ function applyLanguage(lang) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Show the compiled version (Cargo.toml) in the header badge and footer.
+  renderAppVersion();
+
   // Navigation Tabs
   const navTabs = document.querySelectorAll(".nav-tab");
   const tabPanels = document.querySelectorAll(".tab-panel");

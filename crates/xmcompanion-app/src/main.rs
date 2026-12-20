@@ -494,6 +494,12 @@ fn get_app_config(state: State<AppState>) -> AppConfig {
     state.config.lock().unwrap().clone()
 }
 
+/// Expose the compiled version so the UI version badge/footer never drift from Cargo.toml.
+#[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 #[tauri::command]
 fn set_language(state: State<AppState>, lang: String) -> CommandResult {
     let mut cfg = state.config.lock().unwrap();
@@ -1242,6 +1248,7 @@ fn main() {
             get_device_state,
             get_dashboard_snapshot,
             get_app_config,
+            get_app_version,
             set_language,
             complete_onboarding,
             set_anc_mode,
