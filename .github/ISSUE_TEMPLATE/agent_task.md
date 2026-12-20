@@ -11,17 +11,17 @@ assignees: []
 
 ## 📊 Complexity Tier & Target
 - **Complexity Tier:** Tier 1 (Lean) | Tier 2 (Moderate) | Tier 3 (Complex / Critical)
-- **Target Module / Crate:** `crates/sonybridge-core` | `crates/sonybridge-windows` | `crates/sonybridge-cli` | `crates/sonybridge-app`
+- **Target Module / Crate:** `crates/xmcompanion-core` | `crates/xmcompanion-windows` | `crates/xmcompanion-cli` | `crates/xmcompanion-app`
 - **Target Files (Explicit Ownership):**
   - `path/to/target/file.rs`
   - `path/to/test/file.rs`
 
 ## 🛡️ Architectural & Performance Invariants
 <!-- Specify any critical constraints (check all that apply) -->
-- [ ] **Pure Logic (`sonybridge-core`):** Core Sony MDR protocol logic isolated from OS/UI side effects with `#![forbid(unsafe_code)]`, 100% unit-tested.
+- [ ] **Pure Logic (`xmcompanion-core`):** Core Sony MDR protocol logic isolated from OS/UI side effects with `#![forbid(unsafe_code)]`, 100% unit-tested.
 - [ ] **Performance Budgets:** Comply with non-functional budgets defined in `docs/02-requirements.md` (Idle RAM <= 35 MB, 0% idle CPU, event-driven I/O).
-- [ ] **Safety & Invariants:** Any `unsafe` COM/Win32 operations in `sonybridge-windows` must have documented preconditions, scoped lifetimes before `CoUninitialize()`, and proper `CoTaskMemFree` cleanup.
-- [ ] **Localization:** User-facing strings must reside in `crates/sonybridge-core/src/i18n.rs` and `crates/sonybridge-app/locales/{en,it}.toml`.
+- [ ] **Safety & Invariants:** Any `unsafe` COM/Win32 operations in `xmcompanion-windows` must have documented preconditions, scoped lifetimes before `CoUninitialize()`, and proper `CoTaskMemFree` cleanup.
+- [ ] **Localization:** User-facing strings must reside in `crates/xmcompanion-core/src/i18n.rs` and `crates/xmcompanion-app/locales/{en,it}.toml`.
 - [ ] **Claims Follow Evidence:** Never claim a test, benchmark, or hardware QA item passed without empirical verification.
 
 ## 📝 Implementation Instructions

@@ -1,13 +1,14 @@
 [package]
-name = "sonybridge-cli"
+name = "xmcompanion-cli"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
-sonybridge-core = { workspace = true }
-sonybridge-windows = { workspace = true }
+xmcompanion-core = { workspace = true }
+xmcompanion-windows = { workspace = true }
 clap = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }

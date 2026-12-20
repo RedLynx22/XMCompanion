@@ -86,14 +86,14 @@ $CandidateSources = @(
 
 $SourceDir = $null
 foreach ($cand in $CandidateSources) {
-    if ((Test-Path (Join-Path $cand "XMCompanion.exe")) -or (Test-Path (Join-Path $cand "sonybridge-app.exe"))) {
+    if ((Test-Path (Join-Path $cand "XMCompanion.exe")) -or (Test-Path (Join-Path $cand "xmcompanion-app.exe")) -or (Test-Path (Join-Path $cand "sonybridge-app.exe"))) {
         $SourceDir = (Resolve-Path $cand).Path
         break
     }
 }
 
 if (-not $SourceDir) {
-    throw "XMCompanion.exe (or sonybridge-app.exe) was not found in $ScriptDir or target\release. Please build the workspace or run from an extracted release package."
+    throw "XMCompanion.exe (or xmcompanion-app.exe) was not found in $ScriptDir or target\release. Please build the workspace or run from an extracted release package."
 }
 
 $Version = "0.3.0"
@@ -135,7 +135,7 @@ function Install-XMCompanionPackage {
     }
 
     Report-Status "Stopping any running XMCompanion processes..." 10
-    Get-Process -Name "XMCompanion", "sonybridge-app", "sonybridge-cli" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-Process -Name "XMCompanion", "xmcompanion-app", "xmcompanion-cli", "sonybridge-app", "sonybridge-cli" -ErrorAction SilentlyContinue | ForEach-Object {
         try {
             Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
         } catch {}
@@ -155,6 +155,8 @@ function Install-XMCompanionPackage {
     Report-Status "Copying application binaries and components..." 45
     $SrcAppExe = if (Test-Path (Join-Path $SourceDir "XMCompanion.exe")) {
         Join-Path $SourceDir "XMCompanion.exe"
+    } elseif (Test-Path (Join-Path $SourceDir "xmcompanion-app.exe")) {
+        Join-Path $SourceDir "xmcompanion-app.exe"
     } else {
         Join-Path $SourceDir "sonybridge-app.exe"
     }
@@ -164,6 +166,8 @@ function Install-XMCompanionPackage {
 
     $CliSource = if (Test-Path (Join-Path $SourceDir "XMCompanion-cli.exe")) {
         Join-Path $SourceDir "XMCompanion-cli.exe"
+    } elseif (Test-Path (Join-Path $SourceDir "xmcompanion-cli.exe")) {
+        Join-Path $SourceDir "xmcompanion-cli.exe"
     } else {
         Join-Path $SourceDir "sonybridge-cli.exe"
     }
@@ -174,7 +178,7 @@ function Install-XMCompanionPackage {
     # Locales
     $LocalesSource = Join-Path $SourceDir "locales"
     if (-not (Test-Path $LocalesSource)) {
-        $LocalesSource = Join-Path $ScriptDir "..\crates\sonybridge-app\locales"
+        $LocalesSource = Join-Path $ScriptDir "..\crates\xmcompanion-app\locales"
     }
     if (Test-Path $LocalesSource) {
         Get-ChildItem -Path $LocalesSource -Filter "*.toml" | ForEach-Object {

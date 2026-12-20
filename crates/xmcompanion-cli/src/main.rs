@@ -1,21 +1,21 @@
 mod monitor;
 
 use clap::{Parser, Subcommand};
-use sonybridge_core::commands;
-use sonybridge_core::models::{
+use std::time::{Duration, Instant};
+use xmcompanion_core::commands;
+use xmcompanion_core::models::{
     AncDescriptor, AncMode, EqPreset, EqualizerState, HeadphoneModel, ProtocolVersion,
 };
-use sonybridge_core::protocol::MdrFrame;
-use sonybridge_core::state::StateMachine;
-use sonybridge_core::transport::{MockTransport, Transport};
-use sonybridge_windows::{
+use xmcompanion_core::protocol::MdrFrame;
+use xmcompanion_core::state::StateMachine;
+use xmcompanion_core::transport::{MockTransport, Transport};
+use xmcompanion_windows::{
     open_control_channel, run_diagnostic_probe, AudioEndpointSanitizer, MdrLink,
     WindowsBluetoothManager,
 };
-use std::time::{Duration, Instant};
 
 #[derive(Parser, Debug)]
-#[command(name = "sonybridge-cli")]
+#[command(name = "xmcompanion-cli")]
 #[command(about = "XMCompanion Diagnostic Probe & Command Utility", long_about = None)]
 struct Cli {
     #[command(subcommand)]
@@ -128,7 +128,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut sm = StateMachine::new();
             let mut mock = MockTransport::new();
 
-            let frame = sm.set_anc(sonybridge_core::models::AncMode::NoiseCanceling);
+            let frame = sm.set_anc(xmcompanion_core::models::AncMode::NoiseCanceling);
             mock.send(&frame.encode_wire()).await?;
             println!("Sent ANC set frame: {:02X?}", frame.encode_wire());
 

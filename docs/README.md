@@ -40,7 +40,7 @@ flowchart TD
 |---|---|---|
 | [`01-vision.md`](01-vision.md) | **North Star** | Problem statement (Windows Bluetooth HFP/A2DP pain + Sony MDR features), user personas, guiding principles, and non-goals. |
 | [`02-requirements.md`](02-requirements.md) | **Functional & Non-Functional Specs** | MoSCoW-prioritized features (`F1`–`F6`), quantitative budgets (`<= 35 MB` idle RAM, `0%` idle CPU), and safety invariants. |
-| [`03-architecture.md`](03-architecture.md) | **Structural Blueprint** | 4-crate Cargo workspace (`sonybridge-core`, `sonybridge-windows`, `sonybridge-cli`, `sonybridge-app`), Mermaid diagrams, and crate boundaries. |
+| [`03-architecture.md`](03-architecture.md) | **Structural Blueprint** | 4-crate Cargo workspace (`xmcompanion-core`, `xmcompanion-windows`, `xmcompanion-cli`, `xmcompanion-app`), Mermaid diagrams, and crate boundaries. |
 | [`04-ux.md`](04-ux.md) | **Interaction Model** | 3-tab glassmorphic tray flyout, 1-click Sound Profiles, First-Run Onboarding Wizard, and bilingual EN/IT localization. |
 | [`05-roadmap.md`](05-roadmap.md) | **Single Source of Truth for Work** | Milestones `M0` through `M10` mapped 1:1 to GitHub Milestones and Issues (`#1`–`#15`). |
 | [`06-qa-and-validation.md`](06-qa-and-validation.md) | **Empirical Proof & Test Matrices** | Automated test suite verification (`Pass`) and physical Sony WH-1000XM3 hardware validation matrix (`Pending` in Milestone `M9`). |
@@ -71,4 +71,4 @@ When a developer corrects a design or an agent makes a mistake:
 3. If the rule is universally binding across all conversations, promote it to [`AGENTS.md`](../AGENTS.md) and [`.github/copilot-instructions.md`](../.github/copilot-instructions.md).
 
 ### 3. Disjoint Modules for Parallel Workers
-[`03-architecture.md`](03-architecture.md) enforces that independent components live in separated Cargo crates (`sonybridge-core`, `sonybridge-windows`, `sonybridge-cli`, `sonybridge-app`). This enables multi-agent swarms (`project-worker` subagents and GitHub Copilot Agent) to work concurrently in isolated git worktrees or branches without causing merge conflicts.
+[`03-architecture.md`](03-architecture.md) enforces that independent components live in separated Cargo crates (`xmcompanion-core`, `xmcompanion-windows`, `xmcompanion-cli`, `xmcompanion-app`). This enables multi-agent swarms (`project-worker` subagents and GitHub Copilot Agent) to work concurrently in isolated git worktrees or branches without causing merge conflicts.

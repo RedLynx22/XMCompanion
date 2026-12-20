@@ -2,15 +2,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use sonybridge_core::commands;
-use sonybridge_core::config::{AppConfig, SoundProfile};
-use sonybridge_core::models::{AncMode, EqPreset, EqualizerState, HeadphoneModel, ProtocolVersion};
-use sonybridge_core::protocol::MdrFrame;
-use sonybridge_core::state::{ConnectionStatus, HeadphoneState, StateMachine};
-use sonybridge_windows::{
-    open_control_channel, AudioActivity, AudioEndpointSanitizer, AutostartManager,
-    ConnectionDiagnostics, FrameReceiver, MdrLink, WindowsBluetoothManager,
-};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,6 +9,17 @@ use std::time::{Duration, Instant};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
+use xmcompanion_core::commands;
+use xmcompanion_core::config::{AppConfig, SoundProfile};
+use xmcompanion_core::models::{
+    AncMode, EqPreset, EqualizerState, HeadphoneModel, ProtocolVersion,
+};
+use xmcompanion_core::protocol::MdrFrame;
+use xmcompanion_core::state::{ConnectionStatus, HeadphoneState, StateMachine};
+use xmcompanion_windows::{
+    open_control_channel, AudioActivity, AudioEndpointSanitizer, AutostartManager,
+    ConnectionDiagnostics, FrameReceiver, MdrLink, WindowsBluetoothManager,
+};
 
 /// An open MDR control channel plus the flag that stops its reader thread.
 struct Session {
@@ -1124,15 +1126,15 @@ fn main() {
     if args.iter().any(|a| a == "probe" || a == "--probe") {
         let cli_path = std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(|d| d.join("sonybridge-cli.exe")))
-            .unwrap_or_else(|| PathBuf::from("sonybridge-cli.exe"));
+            .and_then(|p| p.parent().map(|d| d.join("xmcompanion-cli.exe")))
+            .unwrap_or_else(|| PathBuf::from("xmcompanion-cli.exe"));
         if cli_path.exists() {
             let _ = std::process::Command::new(cli_path).arg("probe").status();
         } else {
-            sonybridge_windows::attach_parent_console();
+            xmcompanion_windows::attach_parent_console();
             let rt = tokio::runtime::Runtime::new().expect("failed to create Tokio runtime");
             rt.block_on(async {
-                sonybridge_windows::run_diagnostic_probe().await;
+                xmcompanion_windows::run_diagnostic_probe().await;
             });
         }
         return;
@@ -1145,14 +1147,14 @@ fn main() {
     {
         let cli_path = std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(|d| d.join("sonybridge-cli.exe")))
-            .unwrap_or_else(|| PathBuf::from("sonybridge-cli.exe"));
+            .and_then(|p| p.parent().map(|d| d.join("xmcompanion-cli.exe")))
+            .unwrap_or_else(|| PathBuf::from("xmcompanion-cli.exe"));
         if cli_path.exists() {
             let _ = std::process::Command::new(cli_path)
                 .arg("enforce-a2dp")
                 .status();
         } else {
-            sonybridge_windows::attach_parent_console();
+            xmcompanion_windows::attach_parent_console();
             println!("Enforcing Windows Stereo (A2DP) default audio endpoint routing...");
             match AudioEndpointSanitizer::enforce_stereo_a2dp(None) {
                 Ok(msg) => println!("Success! Default audio routed: {}", msg),
@@ -1210,7 +1212,7 @@ fn main() {
 
     // 5. Help / CLI information
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        sonybridge_windows::attach_parent_console();
+        xmcompanion_windows::attach_parent_console();
         println!("XMCompanion — Sony Bluetooth Headphones System Tray Companion");
         println!("\nUsage: xmcompanion.exe [OPTIONS] [COMMAND]");
         println!("\nCommands:");

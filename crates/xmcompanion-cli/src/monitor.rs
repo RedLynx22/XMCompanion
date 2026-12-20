@@ -4,13 +4,13 @@
 //! is visible, and it tests the two recovery paths an app would try after the
 //! headset goes silent: re-handshake on the same socket, then a fresh socket.
 
-use sonybridge_core::commands;
-use sonybridge_core::models::{AncMode, HeadphoneModel, ProtocolVersion};
-use sonybridge_core::protocol::MdrFrame;
-use sonybridge_windows::{open_control_channel, ControlChannel, WindowsBluetoothManager};
 use std::time::{Duration, Instant};
+use xmcompanion_core::commands;
+use xmcompanion_core::models::{AncMode, HeadphoneModel, ProtocolVersion};
+use xmcompanion_core::protocol::MdrFrame;
+use xmcompanion_windows::{open_control_channel, ControlChannel, WindowsBluetoothManager};
 
-use sonybridge_core::protocol::{
+use xmcompanion_core::protocol::{
     DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
 };
 

@@ -1,13 +1,14 @@
 [package]
-name = "sonybridge-app"
+name = "xmcompanion-app"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
-sonybridge-core = { workspace = true }
-sonybridge-windows = { workspace = true }
+xmcompanion-core = { workspace = true }
+xmcompanion-windows = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

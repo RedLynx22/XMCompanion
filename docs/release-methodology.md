@@ -5,14 +5,14 @@
 | Component | Increment Trigger | Examples in SonyBridge |
 |---|---|---|
 | **MAJOR** (`X.0.0`) | Breaking architecture shifts, incompatible config schema changes, or graduation to production `v1.0.0`. | `v1.0.0`: General availability release after physical WH-1000XM3/XM4/XM5 hardware sign-off. |
-| **MINOR** (`0.X.0`) | New backward-compatible features, UX enhancements, installers, or additional Sony headphone models. | `v0.2.0`: Real WH-1000XM3 MDR v1 byte-stuffed protocol, `IPolicyConfig` A2DP enforcer, 3-tab UI, Sound Profiles, WinForms Setup Wizard, WinGet/Scoop manifests.<br/>`v0.3.0`: Single unified executable (`sonybridge-app probe`), standalone installer (`SonyBridge-Setup.exe`), dynamic tray telemetry, in-app maintenance tools, and automated accessibility hardening (`ui-qa-tester`). |
+| **MINOR** (`0.X.0`) | New backward-compatible features, UX enhancements, installers, or additional Sony headphone models. | `v0.2.0`: Real WH-1000XM3 MDR v1 byte-stuffed protocol, `IPolicyConfig` A2DP enforcer, 3-tab UI, Sound Profiles, WinForms Setup Wizard, WinGet/Scoop manifests.<br/>`v0.3.0`: Single unified executable (`xmcompanion-app probe`), standalone installer (`SonyBridge-Setup.exe`), dynamic tray telemetry, in-app maintenance tools, and automated accessibility hardening (`ui-qa-tester`). |
 | **PATCH** (`0.X.Y`) | Bug fixes, RFCOMM timing adjustments, translation updates. | `v0.2.1`: Bluetooth reconnection backoff tuning, locale refinements. |
 
 ---
 
 ## 2. Single Source of Truth (SSOT)
 
-All project versions derive from the workspace root [`Cargo.toml`](../Cargo.toml) (`[workspace.package] version`) and [`crates/sonybridge-app/tauri.conf.json`](../crates/sonybridge-app/tauri.conf.json). Packaging scripts ([`scripts/package-release.ps1`](../scripts/package-release.ps1), [`scripts/generate-manifests.ps1`](../scripts/generate-manifests.ps1), and [`scripts/setup-wizard.ps1`](../scripts/setup-wizard.ps1)) automatically read this version string.
+All project versions derive from the workspace root [`Cargo.toml`](../Cargo.toml) (`[workspace.package] version`) and [`crates/xmcompanion-app/tauri.conf.json`](../crates/xmcompanion-app/tauri.conf.json). Packaging scripts ([`scripts/package-release.ps1`](../scripts/package-release.ps1), [`scripts/generate-manifests.ps1`](../scripts/generate-manifests.ps1), and [`scripts/setup-wizard.ps1`](../scripts/setup-wizard.ps1)) automatically read this version string.
 
 ---
 
@@ -40,7 +40,7 @@ sequenceDiagram
 ```
 
 ### Step 1: Version Bump & Changelog Preparation
-1. Update `version = "X.Y.Z"` in root [`Cargo.toml`](../Cargo.toml) and [`crates/sonybridge-app/tauri.conf.json`](../crates/sonybridge-app/tauri.conf.json).
+1. Update `version = "X.Y.Z"` in root [`Cargo.toml`](../Cargo.toml) and [`crates/xmcompanion-app/tauri.conf.json`](../crates/xmcompanion-app/tauri.conf.json).
 2. Add a comprehensive entry in [`CHANGELOG.md`](../CHANGELOG.md).
 3. Update release download links in [`README.md`](../README.md) and [`docs/user-guide.md`](user-guide.md).
 
@@ -60,7 +60,7 @@ cargo build --workspace --release
 ```
 This produces:
 1. `dist/SonyBridge-v<version>-windows-x64.zip` containing:
-   - `sonybridge-app.exe` & `sonybridge-cli.exe`
+   - `xmcompanion-app.exe` & `xmcompanion-cli.exe`
    - `locales/` (`en.toml`, `it.toml`)
    - `setup-wizard.ps1` & `setup.cmd` (Zero-elevation WinForms GUI + `-Silent` + `-NoGui` wizard)
    - `install.ps1`, `uninstall.ps1`, & `installer.iss`

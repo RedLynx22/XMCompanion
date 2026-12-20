@@ -1,12 +1,13 @@
 [package]
-name = "sonybridge-windows"
+name = "xmcompanion-windows"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
-sonybridge-core = { workspace = true }
+xmcompanion-core = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }

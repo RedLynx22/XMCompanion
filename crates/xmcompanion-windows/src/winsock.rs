@@ -8,7 +8,6 @@
 //! that works, and is what the reference implementations use.
 
 use async_trait::async_trait;
-use sonybridge_core::transport::{Transport, TransportError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use thiserror::Error;
@@ -17,6 +16,7 @@ use windows::Win32::Networking::WinSock::{
     closesocket, connect, ioctlsocket, recv, send, socket, WSACleanup, WSAGetLastError, WSAStartup,
     FIONBIO, SEND_RECV_FLAGS, SOCKADDR, SOCKET, WINSOCK_SOCKET_TYPE, WSADATA,
 };
+use xmcompanion_core::transport::{Transport, TransportError};
 
 #[derive(Error, Debug)]
 pub enum WinSockError {

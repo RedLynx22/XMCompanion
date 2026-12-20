@@ -10,7 +10,7 @@ pub struct SoundProfile {
     pub equalizer: EqualizerState,
 }
 
-/// Persistent user configuration for SonyBridge.
+/// Persistent user configuration for XMCompanion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppConfig {
     pub language: String,

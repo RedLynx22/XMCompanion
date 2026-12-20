@@ -8,8 +8,8 @@
 #define MyAppURL "https://github.com/DooperDrew/xmcompanion"
 #define MyAppExeName "XMCompanion.exe"
 #define MyCliExeName "XMCompanion-cli.exe"
-#define CargoAppBin "sonybridge-app.exe"
-#define CargoCliBin "sonybridge-cli.exe"
+#define CargoAppBin "xmcompanion-app.exe"
+#define CargoCliBin "xmcompanion-cli.exe"
 
 [Setup]
 AppId={{8E74A9D2-51C0-4A9E-9B42-7C8F901D2A3B}
@@ -47,7 +47,7 @@ Name: "autostart"; Description: "Start XMCompanion automatically at Windows sign
 [Files]
 Source: "..\target\release\{#CargoAppBin}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 Source: "..\target\release\{#CargoCliBin}"; DestDir: "{app}"; DestName: "{#MyCliExeName}"; Flags: ignoreversion
-Source: "..\crates\sonybridge-app\locales\*"; DestDir: "{app}\locales"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\crates\xmcompanion-app\locales\*"; DestDir: "{app}\locales"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\user-guide.md"; DestDir: "{app}"; Flags: ignoreversion; DestName: "user-guide.md"

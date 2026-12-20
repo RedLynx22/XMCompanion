@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/sonybridge-core",
-    "crates/sonybridge-windows",
-    "crates/sonybridge-cli",
-    "crates/sonybridge-app",
+    "crates/xmcompanion-core",
+    "crates/xmcompanion-windows",
+    "crates/xmcompanion-cli",
+    "crates/xmcompanion-app",
 ]
 
 [workspace.package]
@@ -12,11 +12,11 @@ version = "0.4.0"
 edition = "2021"
 authors = ["XMCompanion Contributors"]
 license = "MIT"
-repository = "https://github.com/DooperDrew/xmcompanion"
+repository = "https://github.com/RedLynx22/xmcompanion"
 
 [workspace.dependencies]
-sonybridge-core = { path = "crates/sonybridge-core" }
-sonybridge-windows = { path = "crates/sonybridge-windows" }
+xmcompanion-core = { path = "crates/xmcompanion-core" }
+xmcompanion-windows = { path = "crates/xmcompanion-windows" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"

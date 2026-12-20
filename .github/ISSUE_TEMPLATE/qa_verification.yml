@@ -48,8 +48,8 @@ body:
     id: empirical_evidence
     attributes:
       label: 🔬 Empirical Evidence & Logs
-      description: Paste probe output (sonybridge-app probe), hex wire logs, or screenshots.
-      placeholder: Paste console output from 'sonybridge-app probe' or screenshots here...
+      description: Paste probe output (xmcompanion-app probe), hex wire logs, or screenshots.
+      placeholder: Paste console output from 'xmcompanion-app probe' or screenshots here...
     validations:
       required: true
   - type: textarea

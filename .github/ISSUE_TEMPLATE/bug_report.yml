@@ -26,5 +26,5 @@ body:
     id: logs
     attributes:
       label: Diagnostic Logs / Hex Packet Dump
-      description: Output from `sonybridge-cli probe` if available.
+      description: Output from `xmcompanion-cli probe` if available.
       render: text

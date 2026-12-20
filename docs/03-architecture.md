@@ -19,25 +19,25 @@
 
 ```mermaid
 flowchart TD
-    subgraph UI ["Frontend (crates/sonybridge-app/ui)"]
+    subgraph UI ["Frontend (crates/xmcompanion-app/ui)"]
         A["Tab 1: Dashboard, Sound Profiles & 5-Band EQ"]
         B["Tab 2: Windows A2DP Enforcer & Power"]
         C["Tab 3: Architecture & Live Hex Wire Inspector"]
         D["First-Run Onboarding Wizard & EN/IT Switcher"]
     end
 
-    subgraph Backend ["Tauri Backend (crates/sonybridge-app/src/main.rs)"]
+    subgraph Backend ["Tauri Backend (crates/xmcompanion-app/src/main.rs)"]
         E["Async Tauri IPC Commands & AppState"]
         F["Windows System Tray Icon & Context Menu"]
     end
 
-    subgraph Core ["crates/sonybridge-core (#![forbid(unsafe_code)])"]
+    subgraph Core ["crates/xmcompanion-core (#![forbid(unsafe_code)])"]
         G["MDR v1/v2 Wire Codec (0x3E..0x3C, 0x3D Byte Stuffing)"]
         H["Command Builders (0x68 ANC, 0x58 EQ, 0x12 Battery, 0x28 Power, 0xD8 Touch)"]
         I["HeadphoneStateMachine, AppConfig & EN/IT i18n"]
     end
 
-    subgraph Platform ["crates/sonybridge-windows (WinRT & Win32 COM)"]
+    subgraph Platform ["crates/xmcompanion-windows (WinRT & Win32 COM)"]
         J["WinRtRfcommTransport (RfcommDeviceService + StreamSocket)"]
         K["AudioEndpointSanitizer (IMMDeviceEnumerator + IPolicyConfig)"]
         L["AutostartManager (HKCU Run Registry)"]
@@ -64,7 +64,7 @@ flowchart TD
 
 ```
 crates/
-├── sonybridge-core/               # Pure protocol logic, #![forbid(unsafe_code)], zero OS deps, 14 unit tests
+├── xmcompanion-core/               # Pure protocol logic, #![forbid(unsafe_code)], zero OS deps, 14 unit tests
 │   └── src/
 │       ├── lib.rs
 │       ├── protocol.rs            # Canonical + Sony MDR v1 byte-stuffed framing (0x3E..0x3C, 0x3D escape, checksum)
@@ -74,18 +74,18 @@ crates/
 │       ├── i18n.rs                # Bilingual English (en) & Italian (it) localization bundles
 │       └── transport.rs           # RfcommTransport trait & MockRfcommTransport
 │
-├── sonybridge-windows/            # Windows OS integrations (WinRT Bluetooth RFCOMM, Core Audio COM, Registry)
+├── xmcompanion-windows/            # Windows OS integrations (WinRT Bluetooth RFCOMM, Core Audio COM, Registry)
 │   └── src/
 │       ├── lib.rs
 │       ├── bluetooth.rs           # WinRtRfcommTransport over RfcommDeviceService & StreamSocket (DataWriter/DataReader)
 │       ├── audio.rs               # AudioEndpointSanitizer (IMMDeviceEnumerator + IPolicyConfig::SetDefaultEndpoint)
 │       └── autostart.rs           # AutostartManager for HKCU\Software\Microsoft\Windows\CurrentVersion\Run\SonyBridge
 │
-├── sonybridge-cli/                # Headless diagnostic CLI & A2DP enforcer
+├── xmcompanion-cli/                # Headless diagnostic CLI & A2DP enforcer
 │   └── src/
-│       └── main.rs                # `sonybridge-cli probe` and `sonybridge-cli enforce-a2dp`
+│       └── main.rs                # `xmcompanion-cli probe` and `xmcompanion-cli enforce-a2dp`
 │
-└── sonybridge-app/                # Tauri v2 Desktop & System Tray application
+└── xmcompanion-app/                # Tauri v2 Desktop & System Tray application
     ├── src/
     │   └── main.rs                # Tray lifecycle, IPC commands, live wire_hex telemetry, profile switching
     ├── locales/

@@ -19,9 +19,9 @@ flowchart TD
     USER["User / Product Owner"] -->|"High-Level Directives & Milestones"| LEAD["Lead Orchestrator Agent (Antigravity)<br/>• Sole Committer & Release Gatekeeper<br/>• Dependency Graph Analysis<br/>• Task Decomposition into GitHub Issues<br/>• Verification Gatekeeper & Docs Sync"]
     
     subgraph LOCAL_POOL["Local Worker Subagent Pool (project-worker)"]
-        W1["Worker 1: Tier 1 (Flash / Flash-Lite)<br/>sonybridge-core: MDR Framing, Checksums, i18n, Unit Tests"]
-        W2["Worker 2: Tier 2 (Flash / Pro)<br/>sonybridge-app: 3-Tab Tauri UI, Profiles, Setup Scripts"]
-        W3["Worker 3: Tier 3 (Pro / Inherit)<br/>sonybridge-windows: WinRT RFCOMM & Core Audio IPolicyConfig"]
+        W1["Worker 1: Tier 1 (Flash / Flash-Lite)<br/>xmcompanion-core: MDR Framing, Checksums, i18n, Unit Tests"]
+        W2["Worker 2: Tier 2 (Flash / Pro)<br/>xmcompanion-app: 3-Tab Tauri UI, Profiles, Setup Scripts"]
+        W3["Worker 3: Tier 3 (Pro / Inherit)<br/>xmcompanion-windows: WinRT RFCOMM & Core Audio IPolicyConfig"]
     end
 
     subgraph CLOUD_POOL["Cloud Worker Agent (GitHub Copilot Agent)"]

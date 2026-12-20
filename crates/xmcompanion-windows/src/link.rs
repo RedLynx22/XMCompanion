@@ -4,14 +4,14 @@
 //! number the next command must use, so commands are queued and each one waits
 //! for its ACK (with retries) exactly like the reference implementations do.
 
-use sonybridge_core::protocol::{
-    MdrFrame, DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
-};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use xmcompanion_core::protocol::{
+    MdrFrame, DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
+};
 
 use crate::winsock::ControlChannel;
 

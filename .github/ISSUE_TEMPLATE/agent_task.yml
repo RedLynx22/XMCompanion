@@ -31,7 +31,7 @@ body:
     attributes:
       label: 📦 Target Crate / Boundary
       description: Scope work to a single crate/module boundary whenever possible to prevent merge friction.
-      placeholder: e.g. crates/sonybridge-core, crates/sonybridge-windows, crates/sonybridge-app
+      placeholder: e.g. crates/xmcompanion-core, crates/xmcompanion-windows, crates/xmcompanion-app
     validations:
       required: true
   - type: textarea
@@ -40,8 +40,8 @@ body:
       label: 📁 Target Files & Ownership
       description: Explicit list of files the agent owns for this task.
       placeholder: |
-        - crates/sonybridge-core/src/commands.rs
-        - crates/sonybridge-core/src/state.rs
+        - crates/xmcompanion-core/src/commands.rs
+        - crates/xmcompanion-core/src/state.rs
     validations:
       required: true
   - type: checkboxes
@@ -49,7 +49,7 @@ body:
     attributes:
       label: 🛡️ Architectural & Safety Invariants
       options:
-        - label: "Pure Core Isolation: Deterministic MDR logic in crates/sonybridge-core with #![forbid(unsafe_code)] and zero OS dependencies"
+        - label: "Pure Core Isolation: Deterministic MDR logic in crates/xmcompanion-core with #![forbid(unsafe_code)] and zero OS dependencies"
         - label: "Performance Budgets: Respect NFR budgets in docs/02-requirements.md (<= 35 MB idle RAM, 0% idle CPU)"
         - label: "Safety & COM Lifetimes: Document unsafe Win32/COM invariants and drop COM pointers before CoUninitialize()"
         - label: "Localization: Zero hardcoded user-facing strings; all UI text goes through en.toml / it.toml and i18n.rs"
@@ -60,7 +60,7 @@ body:
       label: 📝 Implementation Steps
       description: Step-by-step instructions for the coding agent.
       placeholder: |
-        1. Add new command opcode and payload parser in crates/sonybridge-core
+        1. Add new command opcode and payload parser in crates/xmcompanion-core
         2. Add round-trip unit tests verifying byte-stuffing and checksums
         3. Run the Cargo workspace verification gate
     validations:

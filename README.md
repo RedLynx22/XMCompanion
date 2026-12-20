@@ -113,20 +113,20 @@ XMCompanion is structured as a modular 4-crate Rust Cargo workspace separating p
 
 ```mermaid
 flowchart LR
-    HP["Sony WH-1000XM3 / XM4 / XM5<br/>(Bluetooth RFCOMM & A2DP)"] <-->|"RFCOMM StreamSocket<br/>(MDR v1 0x3E..0x3C)"| WIN["crates/sonybridge-windows<br/>(WinRT RFCOMM + Core Audio COM)"]
-    WIN <-->|"Framed MDR Packets<br/>(#![forbid(unsafe_code)])"| CORE["crates/sonybridge-core<br/>(Protocol, State Machine, Profiles, i18n)"]
-    CORE <-->|"Async Tauri IPC"| APP["crates/sonybridge-app<br/>(System Tray + 3-Tab Glassmorphic UI)"]
-    WIN <-->|"Headless Probe"| CLI["crates/sonybridge-cli<br/>(Diagnostic CLI & A2DP Enforcer)"]
+    HP["Sony WH-1000XM3 / XM4 / XM5<br/>(Bluetooth RFCOMM & A2DP)"] <-->|"RFCOMM StreamSocket<br/>(MDR v1 0x3E..0x3C)"| WIN["crates/xmcompanion-windows<br/>(WinRT RFCOMM + Core Audio COM)"]
+    WIN <-->|"Framed MDR Packets<br/>(#![forbid(unsafe_code)])"| CORE["crates/xmcompanion-core<br/>(Protocol, State Machine, Profiles, i18n)"]
+    CORE <-->|"Async Tauri IPC"| APP["crates/xmcompanion-app<br/>(System Tray + 3-Tab Glassmorphic UI)"]
+    WIN <-->|"Headless Probe"| CLI["crates/xmcompanion-cli<br/>(Diagnostic CLI & A2DP Enforcer)"]
 ```
 
 ### Workspace Structure
 
 | Crate | Path | Responsibility |
 |---|---|---|
-| [`sonybridge-core`](crates/sonybridge-core) | `crates/sonybridge-core` | Pure Sony MDR v1/v2 wire protocol (`0x3D` byte stuffing, modulo-256 checksums, ANC `0x68`, EQ `0x58`, Battery `0x12`), state machine, sound profiles, and EN/IT i18n. `#![forbid(unsafe_code)]`, zero OS dependencies. |
-| [`sonybridge-windows`](crates/sonybridge-windows) | `crates/sonybridge-windows` | Windows WinRT RFCOMM `StreamSocket` transport, Core Audio `IMMDeviceEnumerator` + `IPolicyConfig` A2DP routing sanitizer, and `HKCU\...\Run` startup manager. |
-| [`sonybridge-cli`](crates/sonybridge-cli) | `crates/sonybridge-cli` | Headless diagnostic CLI (`sonybridge-cli probe` and `sonybridge-cli enforce-a2dp`). |
-| [`sonybridge-app`](crates/sonybridge-app) | `crates/sonybridge-app` | Tauri v2 Windows 10/11 system tray companion with 3-tab glassmorphic flyout UI, first-run onboarding wizard, and live hexadecimal wire inspector. |
+| [`xmcompanion-core`](crates/xmcompanion-core) | `crates/xmcompanion-core` | Pure Sony MDR v1/v2 wire protocol (`0x3D` byte stuffing, modulo-256 checksums, ANC `0x68`, EQ `0x58`, Battery `0x12`), state machine, sound profiles, and EN/IT i18n. `#![forbid(unsafe_code)]`, zero OS dependencies. |
+| [`xmcompanion-windows`](crates/xmcompanion-windows) | `crates/xmcompanion-windows` | Windows WinRT RFCOMM `StreamSocket` transport, Core Audio `IMMDeviceEnumerator` + `IPolicyConfig` A2DP routing sanitizer, and `HKCU\...\Run` startup manager. |
+| [`xmcompanion-cli`](crates/xmcompanion-cli) | `crates/xmcompanion-cli` | Headless diagnostic CLI (`xmcompanion-cli probe` and `xmcompanion-cli enforce-a2dp`). |
+| [`xmcompanion-app`](crates/xmcompanion-app) | `crates/xmcompanion-app` | Tauri v2 Windows 10/11 system tray companion with 3-tab glassmorphic flyout UI, first-run onboarding wizard, and live hexadecimal wire inspector. |
 
 ---
 
@@ -137,8 +137,8 @@ flowchart LR
 | **Idle CPU Usage** | **`0.0%`** | Fully event-driven RFCOMM socket I/O and UI state transitions. Zero polling loops. |
 | **Idle RAM Footprint** | **`<= 35 MB`** | Native Rust backend + shared Windows 10/11 Edge WebView2 runtime (~22 MB measured). |
 | **Command Latency** | **`< 80 ms`** | Sub-millisecond packet encoding (`< 1 ms`) + 75 ms slider debounce to prevent RFCOMM congestion. |
-| **User-Mode Safety** | **100% Safe** | Zero kernel drivers (`.sys`), zero UAC elevation, `#![forbid(unsafe_code)]` in `sonybridge-core`. |
-| **Release Binary Size** | **`< 10 MB`** | Optimized release binaries (`5.07 MB` for `sonybridge-app.exe`, `1.45 MB` for `sonybridge-cli.exe`). |
+| **User-Mode Safety** | **100% Safe** | Zero kernel drivers (`.sys`), zero UAC elevation, `#![forbid(unsafe_code)]` in `xmcompanion-core`. |
+| **Release Binary Size** | **`< 10 MB`** | Optimized release binaries (`5.07 MB` for `xmcompanion-app.exe`, `1.45 MB` for `xmcompanion-cli.exe`). |
 
 ---
 
@@ -154,7 +154,7 @@ cargo test --workspace
 cargo build --workspace --release
 
 # 2. Run headless diagnostic probe
-cargo run -p sonybridge-cli -- probe
+cargo run -p xmcompanion-cli -- probe
 
 # 3. Package portable release archive (.zip) & generate WinGet/Scoop manifests
 .\scripts\package-release.ps1 -Version "0.3.0" -SkipBuild
@@ -167,7 +167,7 @@ cargo run -p sonybridge-cli -- probe
 
 Progress is tracked 1:1 via [GitHub Milestones](https://github.com/DooperDrew/xmcompanion/milestones) and [GitHub Issues](https://github.com/DooperDrew/xmcompanion/issues):
 
-- [x] **[M0: Protocol & Windows Audio Spike 🔬](https://github.com/DooperDrew/xmcompanion/issues/1)** — Sony MDR v1/v2 RFCOMM framing, Core Audio `IPolicyConfig` vtable, and `sonybridge-cli probe`. See [docs/m0-spike-findings.md](docs/m0-spike-findings.md).
+- [x] **[M0: Protocol & Windows Audio Spike 🔬](https://github.com/DooperDrew/xmcompanion/issues/1)** — Sony MDR v1/v2 RFCOMM framing, Core Audio `IPolicyConfig` vtable, and `xmcompanion-cli probe`. See [docs/m0-spike-findings.md](docs/m0-spike-findings.md).
 - [x] **[M1: Pure Core Protocol & State Machine](https://github.com/DooperDrew/xmcompanion/issues/2)** — `#![forbid(unsafe_code)]` canonical & byte-stuffed (`0x3D`) codec, checksums, and `HeadphoneStateMachine`.
 - [x] **[M2: WinRT Bluetooth RFCOMM Transport](https://github.com/DooperDrew/xmcompanion/issues/3)** — `WinRtRfcommTransport` over `RfcommDeviceService` and `StreamSocket`.
 - [x] **[M3: Windows Core Audio Endpoint Sanitizer](https://github.com/DooperDrew/xmcompanion/issues/4)** — `IMMDeviceEnumerator` discovery and `IPolicyConfig::SetDefaultEndpoint` Stereo (`A2DP`) enforcement.
@@ -179,7 +179,7 @@ Progress is tracked 1:1 via [GitHub Milestones](https://github.com/DooperDrew/xm
 - [ ] **M9: Empirical Physical Hardware QA (WH-1000XM3)** — Physical headphone validation matrix ([`#10`](https://github.com/DooperDrew/xmcompanion/issues/10)) and sleep/resume recovery ([`#11`](https://github.com/DooperDrew/xmcompanion/issues/11)). See [docs/06-qa-and-validation.md](docs/06-qa-and-validation.md).
 - [x] **[M10: Autonomous UI/UX & Accessibility Hardening](https://github.com/DooperDrew/xmcompanion/milestone/12)** — 4 autonomous QA cycles with `ui-qa-tester`, viewport clipping fix (`#16`), 75 ARIA accessibility labels (`#17`), responsive wizard modal (`#18`), and WCAG AA contrast elevation (`#19`).
 - [x] **[M11: Multi-Model Expansion & Community Ecosystem](https://github.com/DooperDrew/xmcompanion/issues/15)** — Multi-agent methodology, Copilot Cloud Agent integration, and community distribution strategy.
-- [x] **[M12: Single Unified Executable, Dynamic Tray Telemetry & Setup Ergonomics](https://github.com/DooperDrew/xmcompanion/issues/20)** — Unified CLI dispatch (`sonybridge-app.exe probe`), dynamic `main_tray` tooltip updates, in-app maintenance buttons, and `SonyBridge-Setup.exe` staging.
+- [x] **[M12: Single Unified Executable, Dynamic Tray Telemetry & Setup Ergonomics](https://github.com/DooperDrew/xmcompanion/issues/20)** — Unified CLI dispatch (`xmcompanion-app.exe probe`), dynamic `main_tray` tooltip updates, in-app maintenance buttons, and `SonyBridge-Setup.exe` staging.
 
 ---
 

@@ -93,8 +93,8 @@ if (-not $SkipBuild) {
 # 2. Verify release binaries and assets
 Write-Host "`n[2/6] Verifying release binaries and assets..." -ForegroundColor Cyan
 $ReleaseDir = Join-Path $RepoRoot "target\release"
-$AppExe = Join-Path $ReleaseDir "sonybridge-app.exe"
-$CliExe = Join-Path $ReleaseDir "sonybridge-cli.exe"
+$AppExe = Join-Path $ReleaseDir "xmcompanion-app.exe"
+$CliExe = Join-Path $ReleaseDir "xmcompanion-cli.exe"
 
 if (-not (Test-Path $AppExe)) { throw "Missing release binary: $AppExe" }
 if (-not (Test-Path $CliExe)) { throw "Missing release binary: $CliExe" }
@@ -160,7 +160,7 @@ New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
 Copy-Item $AppExe -Destination (Join-Path $StageDir "XMCompanion.exe") -Force
 Copy-Item $CliExe -Destination (Join-Path $StageDir "XMCompanion-cli.exe") -Force
 
-$LocalesSrc = Join-Path $RepoRoot "crates\sonybridge-app\locales"
+$LocalesSrc = Join-Path $RepoRoot "crates\xmcompanion-app\locales"
 $LocalesDst = Join-Path $StageDir "locales"
 $LocalesVersionDst = Join-Path $VersionDistDir "locales"
 

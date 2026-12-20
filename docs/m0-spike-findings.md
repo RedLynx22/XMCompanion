@@ -9,14 +9,14 @@
   - Enumeration via AQS filter `BluetoothDevice::GetDeviceSelectorFromPairingState(true)` requires the `Foundation_Collections` feature flag in `windows-rs` 0.58.
   - Paired Bluetooth devices are discovered without elevation (`requestedExecutionLevel="asInvoker"`).
   - Filtering by device name prefix (`WH-1000`, `WF-1000`, `Sony`) reliably identifies the headphones when paired in Windows Settings.
-- **Verdict:** PASS for device enumeration. RFCOMM socket streaming probe implemented in `sonybridge-cli probe`.
+- **Verdict:** PASS for device enumeration. RFCOMM socket streaming probe implemented in `xmcompanion-cli probe`.
 
 ## 2. Sony MDR Protocol Framing & Checksums (Spike M0.3)
 - **Framing Model:**
   - Header: Start byte `0x0C` (or `0x0E`), 1-byte sequence number, 4-byte big-endian payload length.
   - Checksum: 8-bit sum modulo 256 of all payload bytes.
 - **Verification:**
-  - 10 automated invariant unit tests in `crates/sonybridge-core` confirm encoding, decoding, corrupted checksum rejection, truncated frame rejection, and roundtrip serialization for:
+  - 10 automated invariant unit tests in `crates/xmcompanion-core` confirm encoding, decoding, corrupted checksum rejection, truncated frame rejection, and roundtrip serialization for:
     - Battery queries & response parsing (percentage & charging status).
     - ANC modes (Off, Noise Canceling, Ambient Sound levels 1–20, Focus on Voice).
     - 5-band hardware Equalizer (-10 to +10 dB) & Clear Bass (-10 to +10).
@@ -33,6 +33,6 @@
 ## 4. Hardware Validation Instructions (for User)
 When your Sony WH-1000XM3 is turned on and paired with Windows:
 ```powershell
-target\release\sonybridge-cli.exe probe
+target\release\xmcompanion-cli.exe probe
 ```
 This prints the detected headphone MAC address, connection status, and active audio endpoints.

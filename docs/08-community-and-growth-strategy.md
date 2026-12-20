@@ -54,8 +54,8 @@ flowchart TD
 
 ### 2.3 Zero-Build Portable Release ZIP & Setup Wizard
 Every GitHub Release attaches `SonyBridge-v<version>-windows-x64.zip` containing:
-- `sonybridge-app.exe` — Native Windows 10/11 system tray companion
-- `sonybridge-cli.exe` — Headless Bluetooth RFCOMM & Core Audio diagnostic CLI
+- `xmcompanion-app.exe` — Native Windows 10/11 system tray companion
+- `xmcompanion-cli.exe` — Headless Bluetooth RFCOMM & Core Audio diagnostic CLI
 - `setup.cmd` & `setup-wizard.ps1` — Zero-elevation Windows Forms graphical setup wizard (`-Silent`, `-NoGui`)
 - `install.ps1`, `uninstall.ps1` & `installer.iss` — User-space installer, uninstaller, and Inno Setup script
 - `locales/en.toml` & `locales/it.toml` — Bilingual English and Italian UI strings

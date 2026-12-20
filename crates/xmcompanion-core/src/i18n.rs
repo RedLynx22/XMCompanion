@@ -10,7 +10,7 @@ pub struct LocaleBundle {
 impl LocaleBundle {
     pub fn english() -> Self {
         let mut strings = HashMap::new();
-        strings.insert("app_title".into(), "SonyBridge".into());
+        strings.insert("app_title".into(), "XMCompanion".into());
         strings.insert("subtitle".into(), "WH-1000XM3 / XM4 / XM5 Companion".into());
         strings.insert("status_connected".into(), "Connected".into());
         strings.insert("status_disconnected".into(), "Disconnected".into());
@@ -35,7 +35,7 @@ impl LocaleBundle {
 
     pub fn italian() -> Self {
         let mut strings = HashMap::new();
-        strings.insert("app_title".into(), "SonyBridge".into());
+        strings.insert("app_title".into(), "XMCompanion".into());
         strings.insert(
             "subtitle".into(),
             "Assistente WH-1000XM3 / XM4 / XM5".into(),

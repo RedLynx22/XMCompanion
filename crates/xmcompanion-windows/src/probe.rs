@@ -1,9 +1,9 @@
 use crate::bluetooth::WindowsBluetoothManager;
 use crate::link::MdrLink;
 use crate::winsock::open_control_channel;
-use sonybridge_core::commands;
-use sonybridge_core::state::StateMachine;
 use std::time::{Duration, Instant};
+use xmcompanion_core::commands;
+use xmcompanion_core::state::StateMachine;
 
 #[derive(Debug, Clone)]
 pub struct ProbeResult {

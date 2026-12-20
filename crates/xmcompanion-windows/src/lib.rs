@@ -1,4 +1,4 @@
-//! Windows platform-specific integrations for SonyBridge.
+//! Windows platform-specific integrations for XMCompanion.
 //!
 //! Covers:
 //! - Sony MDR control channel over WinSock RFCOMM (`winsock.rs`, `link.rs`)

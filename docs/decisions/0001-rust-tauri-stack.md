@@ -23,10 +23,10 @@ Key constraints:
 ## Decision
 **Option A: Rust workspace with Tauri v2.**
 We will structure the project as a Cargo workspace:
-- `crates/sonybridge-core`: Pure Rust crate containing protocol framing, state machine, and command codecs with `#![forbid(unsafe_code)]`.
-- `crates/sonybridge-windows`: Windows Bluetooth RFCOMM/Winsock transport and Core Audio COM integration.
-- `crates/sonybridge-cli`: Headless CLI diagnostic tool for M0 spikes and testing.
-- `crates/sonybridge-app` (with Tauri v2): System tray daemon and modern WebView2 dashboard.
+- `crates/xmcompanion-core`: Pure Rust crate containing protocol framing, state machine, and command codecs with `#![forbid(unsafe_code)]`.
+- `crates/xmcompanion-windows`: Windows Bluetooth RFCOMM/Winsock transport and Core Audio COM integration.
+- `crates/xmcompanion-cli`: Headless CLI diagnostic tool for M0 spikes and testing.
+- `crates/xmcompanion-app` (with Tauri v2): System tray daemon and modern WebView2 dashboard.
 
 ## Consequences
 - **Positive:** Meets strict memory and CPU budgets. Core protocol is 100% unit-testable on any platform without hardware.

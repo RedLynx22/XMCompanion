@@ -56,7 +56,7 @@ winget install --manifest packaging/winget/manifests/d/DooperDrew/SonyBridge/0.3
 ```
 
 ### Method 2: Scoop Package Manager
-Install via Scoop for clean user-space installation, `sonybridge` / `sonybridge-cli` command aliases, and Start Menu shortcuts:
+Install via Scoop for clean user-space installation, `sonybridge` / `xmcompanion-cli` command aliases, and Start Menu shortcuts:
 ```powershell
 scoop install https://raw.githubusercontent.com/DooperDrew/sonybridge/main/packaging/scoop/sonybridge.json
 ```
@@ -172,13 +172,13 @@ Open the **🪟 Windows & Power** tab to manage Windows OS integration and hardw
 ## 10. Live Wire Frame Inspector & Headless CLI Diagnostics
 
 - **Live Hexadecimal Wire Frame Inspector:** Open the **🔬 Architecture & Wire Inspector** tab to view the exact byte-stuffed Sony MDR v1 packet (`3E 0C ... 3C`) transmitted on every button click or slider change.
-- **Headless Diagnostic CLI (`sonybridge-cli.exe`):**
+- **Headless Diagnostic CLI (`xmcompanion-cli.exe`):**
   ```powershell
   # Inspect paired Sony Bluetooth devices, RFCOMM service UUIDs, and Windows Core Audio endpoints:
-  .\sonybridge-cli.exe probe
+  .\xmcompanion-cli.exe probe
 
   # Enforce High-Res Stereo (A2DP) from the command line or scripts:
-  .\sonybridge-cli.exe enforce-a2dp
+  .\xmcompanion-cli.exe enforce-a2dp
   ```
 
 ---
@@ -190,17 +190,17 @@ Follow these steps when validating physical WH-1000XM3 hardware (tracked in [Mil
 1. **Step 1 — Headless Diagnostic Probe:**
    With your WH-1000XM3 powered on and connected in Windows Bluetooth settings, run:
    ```powershell
-   .\sonybridge-cli.exe probe
+   .\xmcompanion-cli.exe probe
    ```
    Verify that the JSON output lists your `WH-1000XM3` RFCOMM service (`96cc203e-5068-46ad-b32d-396ceebe3928`) and classifies your Windows audio endpoints (`A2DP Stereo` vs `Hands-Free AG`).
 2. **Step 2 — Connect & Verify Live Telemetry:**
-   Launch `sonybridge-app.exe` and click **Connect RFCOMM**. Verify that the transport badge shows `WinRT RFCOMM Socket (96cc203e-...)` and the battery gauge reflects your headphone charge.
+   Launch `xmcompanion-app.exe` and click **Connect RFCOMM**. Verify that the transport badge shows `WinRT RFCOMM Socket (96cc203e-...)` and the battery gauge reflects your headphone charge.
 3. **Step 3 — Test ANC, Ambient Sound & 5-Band EQ:**
    - Switch between **ANC On**, **Wind Reduction**, **Ambient Sound (1–20)**, and **Off** and confirm the audible change in the headset.
    - Click the **Cinema / Bass Boost** and **Studio Reference** Sound Profile chips while playing music and confirm the DSP tone changes immediately.
    - Open the **Architecture & Wire Inspector** tab and confirm live hexadecimal frames (`3E 0C ... 3C`) update on each action.
 4. **Step 4 — Submit Empirical QA Report:**
-   Paste the output of `.\sonybridge-cli.exe probe` into [Issue #10](https://github.com/DooperDrew/sonybridge/issues/10) or open a [Hardware QA Report](https://github.com/DooperDrew/sonybridge/issues/new?template=hardware_qa_report.md).
+   Paste the output of `.\xmcompanion-cli.exe probe` into [Issue #10](https://github.com/DooperDrew/sonybridge/issues/10) or open a [Hardware QA Report](https://github.com/DooperDrew/sonybridge/issues/new?template=hardware_qa_report.md).
 
 ---
 

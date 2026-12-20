@@ -45,10 +45,10 @@ To allow parallel development across multiple agents without merge conflicts:
    - Independent tasks must touch disjoint files. Check the **Target Files & Ownership** section of your assigned GitHub Issue.
    - Do not edit files outside your assigned ownership scope without explicit instruction.
 2. **Pure Core Logic vs. Platform/IO:**
-   - All Sony MDR v1/v2 packet framing, byte-stuffing (`0x3D`), checksums, and state machines live in `crates/sonybridge-core` with `#![forbid(unsafe_code)]` and zero OS/UI dependencies.
-   - Windows WinRT RFCOMM sockets and Core Audio COM (`IMMDeviceEnumerator`, `IPolicyConfig`) live exclusively in `crates/sonybridge-windows`.
+   - All Sony MDR v1/v2 packet framing, byte-stuffing (`0x3D`), checksums, and state machines live in `crates/xmcompanion-core` with `#![forbid(unsafe_code)]` and zero OS/UI dependencies.
+   - Windows WinRT RFCOMM sockets and Core Audio COM (`IMMDeviceEnumerator`, `IPolicyConfig`) live exclusively in `crates/xmcompanion-windows`.
 3. **Zero Hardcoded Strings:**
-   - All user-facing UI text, error messages, and labels must go through `crates/sonybridge-core/src/i18n.rs` and `crates/sonybridge-app/locales/{en,it}.toml`.
+   - All user-facing UI text, error messages, and labels must go through `crates/xmcompanion-core/src/i18n.rs` and `crates/xmcompanion-app/locales/{en,it}.toml`.
 
 ---
 
@@ -59,8 +59,8 @@ Every contribution by Copilot MUST respect the non-functional requirements defin
 1. **Performance Budgets (NFR-P):**
    - Idle RAM footprint must remain `<= 35 MB`; idle CPU usage must be `0.0%` (event-driven Bluetooth RFCOMM and UI IPC, zero background polling loops).
 2. **Safety & Invariants (NFR-S):**
-   - `crates/sonybridge-core` forbids `unsafe` code (`#![forbid(unsafe_code)]`).
-   - Any `unsafe` COM/Win32 block in `crates/sonybridge-windows` must document preconditions, scope COM pointers so `Drop::drop` runs before `CoUninitialize()`, and free allocated `PWSTR` buffers with `CoTaskMemFree`.
+   - `crates/xmcompanion-core` forbids `unsafe` code (`#![forbid(unsafe_code)]`).
+   - Any `unsafe` COM/Win32 block in `crates/xmcompanion-windows` must document preconditions, scope COM pointers so `Drop::drop` runs before `CoUninitialize()`, and free allocated `PWSTR` buffers with `CoTaskMemFree`.
 3. **Claims Follow Evidence Rule:**
    - Mark automated unit, integration, and invariant tests as **PASS** only when verified by the verification gate.
    - Never mark physical Sony WH-1000XM3 hardware QA as passed without empirical proof. Keep physical hardware QA rows marked **`Pending`**.
@@ -73,7 +73,7 @@ Every contribution by Copilot MUST respect the non-functional requirements defin
 Never assume standard toolchains (`cargo`, `rustup`) are globally present in subshell `$env:PATH`. On Windows PowerShell, always prepend `$env:USERPROFILE\.cargo\bin` to `$env:PATH`. When writing files, force UTF-8 without BOM (`[System.IO.File]::WriteAllText(..., [System.Text.UTF8Encoding]::new($false))` or `Set-Content -Encoding utf8`) and set `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` before capturing external CLI stdout.
 
 ### Single-Binary Distribution & Setup Ergonomics:
-Maintain single-binary architecture (`sonybridge-app.exe` dispatches GUI, CLI diagnostic probe, setup, or uninstaller based on invocation flags) and stage standalone installer `SonyBridge-Setup.exe` alongside clean portable packages. Never commit build artifacts to git.
+Maintain single-binary architecture (`xmcompanion-app.exe` dispatches GUI, CLI diagnostic probe, setup, or uninstaller based on invocation flags) and stage standalone installer `SonyBridge-Setup.exe` alongside clean portable packages. Never commit build artifacts to git.
 
 ### Verification Gate (Must Pass 100% Locally):
 Before submitting a Draft PR or marking an implementation complete, run the project verification gate:
