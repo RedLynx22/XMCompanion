@@ -110,7 +110,7 @@ PackageName: XMCompanion
 PackageUrl: https://github.com/RedLynx22/xmcompanion
 License: MIT
 LicenseUrl: https://github.com/RedLynx22/xmcompanion/blob/main/LICENSE
-Copyright: Copyright (c) 2026 XMCompanion Contributors
+Copyright: Copyright (c) 2026 SonyBridge Contributors
 ShortDescription: Native Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 Bluetooth headphones.
 Description: |
   XMCompanion is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
