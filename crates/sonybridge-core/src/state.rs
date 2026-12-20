@@ -3,7 +3,7 @@ use crate::models::{
     AncDescriptor, AncMode, BatteryInfo, DeviceSettings, EqualizerState, HeadphoneModel,
     ProtocolVersion,
 };
-use crate::protocol::{DATA_TYPE_ACK, MdrFrame};
+use crate::protocol::{MdrFrame, DATA_TYPE_ACK};
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
@@ -133,7 +133,11 @@ impl HeadphoneState {
     /// Human-readable battery line; never invents a level before the headset answers.
     pub fn battery_line(&self) -> String {
         if self.battery.reported {
-            let charging = if self.battery.charging { " charging" } else { "" };
+            let charging = if self.battery.charging {
+                " charging"
+            } else {
+                ""
+            };
             format!("Battery:     {}%{}", self.battery.percentage, charging)
         } else {
             "Battery:     no reply from the headset".to_string()
@@ -221,7 +225,8 @@ impl StateMachine {
             return;
         }
         self.pending.retain(|(f, _)| *f != feature);
-        self.pending.push((feature, Instant::now() + INQUIRY_TIMEOUT));
+        self.pending
+            .push((feature, Instant::now() + INQUIRY_TIMEOUT));
     }
 
     pub fn mark_supported(&mut self, feature: &'static str) {
@@ -371,9 +376,7 @@ impl StateMachine {
                     self.mark_supported("battery");
                 }
             }
-            opcodes::CMD_NOISE_CANCELING
-            | opcodes::V1_NCASM_RET
-            | opcodes::V1_NCASM_NOTIFY => {
+            opcodes::CMD_NOISE_CANCELING | opcodes::V1_NCASM_RET | opcodes::V1_NCASM_NOTIFY => {
                 if let Some(descriptor) = commands::parse_anc_descriptor(&frame.payload) {
                     self.state.anc_descriptor = Some(descriptor);
                 }
@@ -611,10 +614,8 @@ mod tests {
         sm.handle_incoming_frame(&MdrFrame::new(
             1,
             vec![
-                0xD1, 0xD2, 0x02, 0x13,
-                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
-                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
-                0x00, 0x01,
+                0xD1, 0xD2, 0x02, 0x13, b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E',
+                b'L', b'_', b'S', b'E', b'T', b'T', b'I', b'N', b'G', 0x00, 0x01,
             ],
         ))
         .unwrap();
@@ -672,7 +673,10 @@ mod tests {
         );
 
         let frame = sm.set_v1_anc(AncMode::Off);
-        assert_eq!(frame.payload, vec![0x68, 0x02, 0x00, 0x03, 0x00, 0x02, 0x00, 0x00]);
+        assert_eq!(
+            frame.payload,
+            vec![0x68, 0x02, 0x00, 0x03, 0x00, 0x02, 0x00, 0x00]
+        );
 
         // A reconnect must not keep descriptors from the previous session.
         sm.state.reset_for_reconnect();
@@ -690,10 +694,8 @@ mod tests {
         sm.handle_incoming_frame(&MdrFrame::new(
             1,
             vec![
-                0xD1, 0xD2, 0x02, 0x13,
-                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
-                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
-                0x00, 0x01,
+                0xD1, 0xD2, 0x02, 0x13, b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E',
+                b'L', b'_', b'S', b'E', b'T', b'T', b'I', b'N', b'G', 0x00, 0x01,
             ],
         ))
         .unwrap();
@@ -881,9 +883,13 @@ mod tests {
         assert!(!sm.handle_incoming_frame(&MdrFrame::new_ack(7)).unwrap());
         assert_eq!(sm.current_seq(), 7);
         // an unknown opcode is ignored but still counts as a processed frame
-        assert!(sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xAA, 0x00])).unwrap());
+        assert!(sm
+            .handle_incoming_frame(&MdrFrame::new(1, vec![0xAA, 0x00]))
+            .unwrap());
         // an empty payload is an error
-        assert!(sm.handle_incoming_frame(&MdrFrame::new(1, Vec::new())).is_err());
+        assert!(sm
+            .handle_incoming_frame(&MdrFrame::new(1, Vec::new()))
+            .is_err());
     }
 
     #[test]

@@ -8,8 +8,8 @@ use sonybridge_core::models::{AncMode, EqPreset, EqualizerState, HeadphoneModel,
 use sonybridge_core::protocol::MdrFrame;
 use sonybridge_core::state::{ConnectionStatus, HeadphoneState, StateMachine};
 use sonybridge_windows::{
-    open_control_channel, AudioActivity, AudioEndpointSanitizer, AutostartManager, ConnectionDiagnostics,
-    FrameReceiver, MdrLink, WindowsBluetoothManager,
+    open_control_channel, AudioActivity, AudioEndpointSanitizer, AutostartManager,
+    ConnectionDiagnostics, FrameReceiver, MdrLink, WindowsBluetoothManager,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -171,7 +171,11 @@ fn update_tray(app: &tauri::AppHandle, state: &HeadphoneState, label: &str) {
     };
     let (key, mode_label) = tray_state(&state.anc);
     let battery = if state.battery.reported {
-        let charging = if state.battery.charging { " charging" } else { "" };
+        let charging = if state.battery.charging {
+            " charging"
+        } else {
+            ""
+        };
         format!("{}%{charging}", state.battery.percentage)
     } else {
         "battery: reading".to_string()
@@ -258,7 +262,10 @@ fn push_state(app: &tauri::AppHandle, sm: &Arc<Mutex<StateMachine>>) {
     // with DSEE off), so "working now" is inferred from audio actually playing on the
     // Windows render endpoint.
     let activity = AudioEndpointSanitizer::audio_activity();
-    if let Err(err) = app.emit("audio-activity", audio_activity_json(activity.clone(), &snapshot)) {
+    if let Err(err) = app.emit(
+        "audio-activity",
+        audio_activity_json(activity.clone(), &snapshot),
+    ) {
         tracing::warn!("emit audio-activity failed: {err}");
     }
     tracing::debug!("audio activity: {activity:?}");
@@ -274,7 +281,10 @@ fn push_state(app: &tauri::AppHandle, sm: &Arc<Mutex<StateMachine>>) {
 /// **por el auricular** — el endpoint de render por defecto de Windows cuya ruta BTHENUM
 /// contiene la MAC del dispositivo. Si la salida por defecto es otro dispositivo, DSEE no
 /// está procesando nada, aunque esté activado.
-fn audio_activity_json(activity: Option<AudioActivity>, state: &HeadphoneState) -> serde_json::Value {
+fn audio_activity_json(
+    activity: Option<AudioActivity>,
+    state: &HeadphoneState,
+) -> serde_json::Value {
     let mac = state
         .mac_address
         .clone()
@@ -318,17 +328,20 @@ fn get_dashboard_snapshot(state: State<AppState>) -> serde_json::Value {
 /// Name of the Quick Sound Profile whose settings the headset currently reports.
 /// `None` means the live state matches no profile, so no chip may be lit.
 fn active_profile_name(profiles: &[SoundProfile], state: &HeadphoneState) -> Option<String> {
-    profiles.iter().find(|profile| {
-        profile.anc == state.anc
-            && profile.equalizer.preset == state.equalizer.preset
-            && profile.equalizer.bands.len() == state.equalizer.bands.len()
-            && profile
-                .equalizer
-                .bands
-                .iter()
-                .zip(state.equalizer.bands.iter())
-                .all(|(a, b)| (*a as i32 - *b as i32).abs() <= 1)
-    }).map(|profile| profile.name.clone())
+    profiles
+        .iter()
+        .find(|profile| {
+            profile.anc == state.anc
+                && profile.equalizer.preset == state.equalizer.preset
+                && profile.equalizer.bands.len() == state.equalizer.bands.len()
+                && profile
+                    .equalizer
+                    .bands
+                    .iter()
+                    .zip(state.equalizer.bands.iter())
+                    .all(|(a, b)| (*a as i32 - *b as i32).abs() <= 1)
+        })
+        .map(|profile| profile.name.clone())
 }
 
 /// Send the handshake, then one inquiry per feature, then keep reading replies.
@@ -575,7 +588,14 @@ fn set_bluetooth_quality(
 ) -> Result<CommandResult, String> {
     let wire = commands::build_v1_bluetooth_quality_set(stable);
     send_payload(&state.session, wire.clone())?;
-    state.sm.lock().unwrap().state.settings.audio.stable_connection = Some(stable);
+    state
+        .sm
+        .lock()
+        .unwrap()
+        .state
+        .settings
+        .audio
+        .stable_connection = Some(stable);
     push_state(&app, &state.sm);
     Ok(CommandResult {
         status: "ok".to_string(),
@@ -827,7 +847,10 @@ fn open_windows_settings(page: String) -> CommandResult {
 
 #[tauri::command]
 fn launch_pairing_wizard() -> CommandResult {
-    if std::process::Command::new("DevicePairingWizard.exe").spawn().is_err() {
+    if std::process::Command::new("DevicePairingWizard.exe")
+        .spawn()
+        .is_err()
+    {
         let _ = std::process::Command::new("explorer")
             .arg("ms-settings-connectabledevices:devicediscovery")
             .spawn();
@@ -889,11 +912,15 @@ async fn trigger_reconnect(
                 guard.as_ref().map(|s| s.link.alive()).unwrap_or(false)
             };
             if already_live {
-                tracing::warn!("reconnect failed but another path holds a live channel; keeping it");
+                tracing::warn!(
+                    "reconnect failed but another path holds a live channel; keeping it"
+                );
                 push_state(&app, &state.sm);
                 return Ok(CommandResult {
                     status: "ok".to_string(),
-                    message: Some("Another connection already owns the control channel".to_string()),
+                    message: Some(
+                        "Another connection already owns the control channel".to_string(),
+                    ),
                     wire_hex: None,
                 });
             }
@@ -902,10 +929,7 @@ async fn trigger_reconnect(
             // wiping it would destroy the only working control channel.
             let kept_live = {
                 let mut guard = state.session.lock().unwrap();
-                let another_live = guard
-                    .as_ref()
-                    .map(|s| s.link.alive())
-                    .unwrap_or(false);
+                let another_live = guard.as_ref().map(|s| s.link.alive()).unwrap_or(false);
                 if !another_live {
                     *guard = None;
                 }
@@ -916,7 +940,9 @@ async fn trigger_reconnect(
                 push_state(&app, &state.sm);
                 return Ok(CommandResult {
                     status: "ok".to_string(),
-                    message: Some("Another connection already owns the control channel".to_string()),
+                    message: Some(
+                        "Another connection already owns the control channel".to_string(),
+                    ),
                     wire_hex: None,
                 });
             }
@@ -1077,7 +1103,11 @@ fn spawn_link_watcher(
 
 fn main() {
     if let Some(path) = std::env::var_os("XM_LOG") {
-        match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        match std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
             Ok(file) => tracing_subscriber::fmt()
                 .with_writer(std::sync::Mutex::new(file))
                 .with_ansi(false)
@@ -1109,13 +1139,18 @@ fn main() {
     }
 
     // 2. Audio Sanitizer quick enforcement
-    if args.iter().any(|a| a == "--enforce-a2dp" || a == "enforce-a2dp") {
+    if args
+        .iter()
+        .any(|a| a == "--enforce-a2dp" || a == "enforce-a2dp")
+    {
         let cli_path = std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.join("sonybridge-cli.exe")))
             .unwrap_or_else(|| PathBuf::from("sonybridge-cli.exe"));
         if cli_path.exists() {
-            let _ = std::process::Command::new(cli_path).arg("enforce-a2dp").status();
+            let _ = std::process::Command::new(cli_path)
+                .arg("enforce-a2dp")
+                .status();
         } else {
             sonybridge_windows::attach_parent_console();
             println!("Enforcing Windows Stereo (A2DP) default audio endpoint routing...");

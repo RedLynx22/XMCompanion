@@ -233,10 +233,7 @@ pub const DEFAULT_V1_ANC_DESCRIPTOR: AncDescriptor = AncDescriptor {
 ///
 /// Bytes 3 and 5 of the command must match what the device declares in its own
 /// reply, otherwise the device ignores the write entirely.
-pub fn build_v1_ncasm_set_with(
-    mode: &AncMode,
-    descriptor: Option<AncDescriptor>,
-) -> Vec<u8> {
+pub fn build_v1_ncasm_set_with(mode: &AncMode, descriptor: Option<AncDescriptor>) -> Vec<u8> {
     let descriptor = descriptor.unwrap_or(DEFAULT_V1_ANC_DESCRIPTOR);
     let nc_setting = descriptor.nc_setting_type;
     let asm_setting = descriptor.asm_setting_type;
@@ -421,19 +418,15 @@ pub fn parse_equalizer_response(
 
     match payload[0] {
         opcodes::CMD_EQUALIZER => {
-            let preset = eq_preset_from_code(payload[2])
-                .ok_or(CommandError::InvalidParameter(format!(
-                    "unknown canonical EQ code {:#04x}",
-                    payload[2]
-                )))?;
+            let preset = eq_preset_from_code(payload[2]).ok_or(CommandError::InvalidParameter(
+                format!("unknown canonical EQ code {:#04x}", payload[2]),
+            ))?;
             Ok((preset, None))
         }
         opcodes::V1_EQEBB_RET | opcodes::V1_EQEBB_NOTIFY => {
-            let preset = eq_preset_from_code(payload[2])
-                .ok_or(CommandError::InvalidParameter(format!(
-                    "unknown v1 EQ code {:#04x}",
-                    payload[2]
-                )))?;
+            let preset = eq_preset_from_code(payload[2]).ok_or(CommandError::InvalidParameter(
+                format!("unknown v1 EQ code {:#04x}", payload[2]),
+            ))?;
             let bands = if payload.len() >= 10 && payload[3] == 0x06 {
                 let mut b = [0i8; 6];
                 for (i, slot) in b.iter_mut().enumerate() {
@@ -541,10 +534,7 @@ pub fn build_v1_touch_set(enabled: bool, slot: u8, setting_type: u8) -> Vec<u8> 
 /// `0xD7 D1 <setting_type> <value>`: byte 2 is the descriptor a set frame must echo.
 pub fn parse_touch_descriptor(payload: &[u8]) -> Option<u8> {
     if payload.len() >= 3
-        && matches!(
-            payload[0],
-            opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY
-        )
+        && matches!(payload[0], opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY)
         && payload[1] == opcodes::SUB_TOUCH
     {
         Some(payload[2])
@@ -693,17 +683,17 @@ mod tests {
     fn canonical_anc_roundtrip() {
         let bytes = build_anc_set(&AncMode::NoiseCanceling);
         assert_eq!(bytes, vec![0x08, 0x01, 0x01, 0x00, 0x00]);
-        assert_eq!(
-            parse_anc_response(&bytes).unwrap(),
-            AncMode::NoiseCanceling
-        );
+        assert_eq!(parse_anc_response(&bytes).unwrap(), AncMode::NoiseCanceling);
 
         let ambient = AncMode::AmbientSound {
             level: 14,
             focus_on_voice: true,
         };
         assert_eq!(build_anc_set(&ambient), vec![0x08, 0x01, 0x02, 14, 0x01]);
-        assert_eq!(parse_anc_response(&build_anc_set(&ambient)).unwrap(), ambient);
+        assert_eq!(
+            parse_anc_response(&build_anc_set(&ambient)).unwrap(),
+            ambient
+        );
     }
 
     #[test]
@@ -803,31 +793,48 @@ mod tests {
                 .speak_to_chat,
             Some(false)
         );
-        assert_eq!(parse_audio_response(&[0xE7, 0x02, 0x00, 0x00]).unwrap().dsee, Some(false));
         assert_eq!(
-            parse_audio_response(&[0xE7, 0x01, 0x00, 0x00]).unwrap().stable_connection,
+            parse_audio_response(&[0xE7, 0x02, 0x00, 0x00])
+                .unwrap()
+                .dsee,
+            Some(false)
+        );
+        assert_eq!(
+            parse_audio_response(&[0xE7, 0x01, 0x00, 0x00])
+                .unwrap()
+                .stable_connection,
             Some(false)
         );
         // Touch reply returns (slot, enabled); the state machine matches the slot
         // against the discovered touch-panel slot.
-        assert_eq!(parse_touch_response(&[0xD7, 0xD2, 0x01, 0x01]).unwrap(), (0xD2, true));
-        assert_eq!(parse_touch_response(&[0xD9, 0xD2, 0x01, 0x00]).unwrap(), (0xD2, false));
+        assert_eq!(
+            parse_touch_response(&[0xD7, 0xD2, 0x01, 0x01]).unwrap(),
+            (0xD2, true)
+        );
+        assert_eq!(
+            parse_touch_response(&[0xD9, 0xD2, 0x01, 0x00]).unwrap(),
+            (0xD2, false)
+        );
         // Set frame echoes the discovered slot + setting type.
         assert_eq!(
             build_v1_touch_set(false, 0xD2, 0x01),
             vec![0xD8, 0xD2, 0x01, 0x00]
         );
-        assert_eq!(build_v1_touch_set(true, 0xD2, 0x01), vec![0xD8, 0xD2, 0x01, 0x01]);
+        assert_eq!(
+            build_v1_touch_set(true, 0xD2, 0x01),
+            vec![0xD8, 0xD2, 0x01, 0x01]
+        );
         // parse_touch_descriptor still reads the echoed type byte off a touch reply.
-        assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1, 0x02, 0x01]), Some(0x02));
+        assert_eq!(
+            parse_touch_descriptor(&[0xD7, 0xD1, 0x02, 0x01]),
+            Some(0x02)
+        );
         assert_eq!(parse_touch_descriptor(&[0x08, 0x01, 0x02]), None);
         // GS capability reply identifies the touch-panel slot + type.
         assert_eq!(
             parse_v1_gs_capability(&[
-                0xD1, 0xD2, 0x02, 0x13,
-                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
-                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
-                0x00, 0x01,
+                0xD1, 0xD2, 0x02, 0x13, b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E',
+                b'L', b'_', b'S', b'E', b'T', b'T', b'I', b'N', b'G', 0x00, 0x01,
             ]),
             Some((0xD2, "TOUCH_PANEL_SETTING".to_string(), 0x01))
         );
@@ -858,10 +865,7 @@ mod tests {
         // A headset declaring other descriptors must get exactly those bytes back.
         let other = [0x67u8, 0x02, 0x01, 0x03, 0x02, 0x02, 0x00, 0x00];
         assert_eq!(
-            build_v1_ncasm_set_with(
-                &AncMode::NoiseCanceling,
-                parse_anc_descriptor(&other)
-            ),
+            build_v1_ncasm_set_with(&AncMode::NoiseCanceling, parse_anc_descriptor(&other)),
             vec![0x68, 0x02, 0x11, 0x03, 0x01, 0x02, 0x00, 0x00]
         );
 
@@ -926,8 +930,16 @@ mod tests {
         // a v1 reply with a foreign sub-opcode byte is rejected
         assert!(parse_battery_response(&[0x11, 0x01, 50, 0x00]).is_err());
         // v1 charging byte: non-zero charges, zero does not
-        assert!(parse_battery_response(&[0x11, 0x00, 50, 0x01]).unwrap().charging);
-        assert!(!parse_battery_response(&[0x11, 0x00, 50, 0x00]).unwrap().charging);
+        assert!(
+            parse_battery_response(&[0x11, 0x00, 50, 0x01])
+                .unwrap()
+                .charging
+        );
+        assert!(
+            !parse_battery_response(&[0x11, 0x00, 50, 0x00])
+                .unwrap()
+                .charging
+        );
     }
 
     #[test]

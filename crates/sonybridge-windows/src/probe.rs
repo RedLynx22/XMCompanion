@@ -36,8 +36,7 @@ pub async fn run_diagnostic_probe() -> ProbeResult {
                 battery_percent: None,
                 message: format!("Bluetooth enumeration failed: {err}"),
                 troubleshooting_steps: vec![
-                    "Open Windows Bluetooth settings and confirm the headset is paired"
-                        .to_string(),
+                    "Open Windows Bluetooth settings and confirm the headset is paired".to_string(),
                     "Turn Bluetooth off and on again in Windows settings".to_string(),
                 ],
             };

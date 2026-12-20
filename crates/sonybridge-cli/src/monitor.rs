@@ -10,10 +10,16 @@ use sonybridge_core::protocol::MdrFrame;
 use sonybridge_windows::{open_control_channel, ControlChannel, WindowsBluetoothManager};
 use std::time::{Duration, Instant};
 
-use sonybridge_core::protocol::{DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER};
+use sonybridge_core::protocol::{
+    DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
+};
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+    bytes
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 const SILENCE_THRESHOLD: Duration = Duration::from_secs(20);
@@ -48,20 +54,26 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
     let mut phase = "probe";
     let mut silence_action_done = false;
 
-    let send = |channel: &mut ControlChannel, payload: &[u8], tag: &str, seq: u8, tx_count: &mut u64| {
-        let frame = if payload.len() == 2 && payload[0] == 0x00 && payload[1] == 0x00 {
-            MdrFrame::new(0, payload.to_vec())
-        } else {
-            MdrFrame::new(seq, payload.to_vec())
-        };
-        match channel.send(&frame.encode_wire()) {
-            Ok(n) => {
-                *tx_count += 1;
-                println!("t+{:06.1}s TX  {tag} seq={seq} {} ({} bytes)", start.elapsed().as_secs_f32(), hex(&frame.encode_wire()), n);
+    let send =
+        |channel: &mut ControlChannel, payload: &[u8], tag: &str, seq: u8, tx_count: &mut u64| {
+            let frame = if payload.len() == 2 && payload[0] == 0x00 && payload[1] == 0x00 {
+                MdrFrame::new(0, payload.to_vec())
+            } else {
+                MdrFrame::new(seq, payload.to_vec())
+            };
+            match channel.send(&frame.encode_wire()) {
+                Ok(n) => {
+                    *tx_count += 1;
+                    println!(
+                        "t+{:06.1}s TX  {tag} seq={seq} {} ({} bytes)",
+                        start.elapsed().as_secs_f32(),
+                        hex(&frame.encode_wire()),
+                        n
+                    );
+                }
+                Err(e) => println!("t+{:06.1}s TXERR {tag}: {e}", start.elapsed().as_secs_f32()),
             }
-            Err(e) => println!("t+{:06.1}s TXERR {tag}: {e}", start.elapsed().as_secs_f32()),
-        }
-    };
+        };
 
     send(&mut channel, &[0x00, 0x00], "handshake", 0, &mut tx_count);
 
@@ -93,17 +105,30 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                                 last_rx = Instant::now();
                                 if frame.start_byte == DATA_TYPE_ACK {
                                     seq = frame.seq_no;
-                                    println!("t+{:06.1}s RX  ACK adopt-seq={} ({})", start.elapsed().as_secs_f32(), frame.seq_no, hex(&packet));
+                                    println!(
+                                        "t+{:06.1}s RX  ACK adopt-seq={} ({})",
+                                        start.elapsed().as_secs_f32(),
+                                        frame.seq_no,
+                                        hex(&packet)
+                                    );
                                 } else {
                                     let ack = MdrFrame::new_ack(1u8.wrapping_sub(frame.seq_no));
                                     let _ = channel.send(&ack.encode_wire());
-                                    println!("t+{:06.1}s RX  DATA seq={} {} ({})", start.elapsed().as_secs_f32(), frame.seq_no, hex(&frame.payload), hex(&packet));
+                                    println!(
+                                        "t+{:06.1}s RX  DATA seq={} {} ({})",
+                                        start.elapsed().as_secs_f32(),
+                                        frame.seq_no,
+                                        hex(&frame.payload),
+                                        hex(&packet)
+                                    );
                                     if frame.payload.len() >= 3 && frame.payload[0] == 0x11 {
                                         // Same decoder as the app/core, so the monitor
                                         // can never disagree with the dashboard about
                                         // the level (the old local heuristic invented a
                                         // x10 scale for raw <= 10 that no headset uses).
-                                        if let Ok(info) = commands::parse_battery_response(&frame.payload) {
+                                        if let Ok(info) =
+                                            commands::parse_battery_response(&frame.payload)
+                                        {
                                             battery = Some(info.percentage);
                                             println!(
                                                 "           battery={:02X} -> {}%{}",
@@ -115,7 +140,11 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                                     }
                                 }
                             }
-                            Err(e) => println!("t+{:06.1}s RX  MALFORMED {} : {e}", start.elapsed().as_secs_f32(), hex(&packet)),
+                            Err(e) => println!(
+                                "t+{:06.1}s RX  MALFORMED {} : {e}",
+                                start.elapsed().as_secs_f32(),
+                                hex(&packet)
+                            ),
                         }
                         continue;
                     }
@@ -128,7 +157,10 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Err(e) => {
-                println!("t+{:06.1}s SOCKET CLOSED/ERROR: {e} (rx={rx_count})", start.elapsed().as_secs_f32());
+                println!(
+                    "t+{:06.1}s SOCKET CLOSED/ERROR: {e} (rx={rx_count})",
+                    start.elapsed().as_secs_f32()
+                );
                 break;
             }
         }
@@ -136,15 +168,39 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
         if next_query.elapsed() >= QUERY_INTERVAL && channel.is_open() {
             next_query = Instant::now();
             match phase {
-                "probe" => send(&mut channel, &commands::build_v1_battery_query(), "battery", seq, &mut tx_count),
-                "anc-a" => send(&mut channel, &commands::build_v1_ncasm_set(&AncMode::AmbientSound { level: 7, focus_on_voice: false }), "anc-ambient", seq, &mut tx_count),
-                "anc-b" => send(&mut channel, &commands::build_v1_ncasm_set(&AncMode::NoiseCanceling), "anc-canceling", seq, &mut tx_count),
+                "probe" => send(
+                    &mut channel,
+                    &commands::build_v1_battery_query(),
+                    "battery",
+                    seq,
+                    &mut tx_count,
+                ),
+                "anc-a" => send(
+                    &mut channel,
+                    &commands::build_v1_ncasm_set(&AncMode::AmbientSound {
+                        level: 7,
+                        focus_on_voice: false,
+                    }),
+                    "anc-ambient",
+                    seq,
+                    &mut tx_count,
+                ),
+                "anc-b" => send(
+                    &mut channel,
+                    &commands::build_v1_ncasm_set(&AncMode::NoiseCanceling),
+                    "anc-canceling",
+                    seq,
+                    &mut tx_count,
+                ),
                 _ => {}
             }
         }
 
         // Periodic ANC flip so the log also shows whether writes keep working.
-        if start.elapsed() > Duration::from_secs(40) && start.elapsed() < Duration::from_secs(70) && phase == "probe" {
+        if start.elapsed() > Duration::from_secs(40)
+            && start.elapsed() < Duration::from_secs(70)
+            && phase == "probe"
+        {
             phase = "anc-a";
         } else if start.elapsed() > Duration::from_secs(70) && phase == "anc-a" {
             phase = "anc-b";
@@ -155,8 +211,18 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
         // Recovery experiments after long silence.
         if last_rx.elapsed() > SILENCE_THRESHOLD && !silence_action_done {
             silence_action_done = true;
-            println!("t+{:06.1}s EVENT silence {}s -> re-handshake on same socket", start.elapsed().as_secs_f32(), last_rx.elapsed().as_secs_f32());
-            send(&mut channel, &[0x00, 0x00], "re-handshake", 0, &mut tx_count);
+            println!(
+                "t+{:06.1}s EVENT silence {}s -> re-handshake on same socket",
+                start.elapsed().as_secs_f32(),
+                last_rx.elapsed().as_secs_f32()
+            );
+            send(
+                &mut channel,
+                &[0x00, 0x00],
+                "re-handshake",
+                0,
+                &mut tx_count,
+            );
             let until = Instant::now() + Duration::from_secs(4);
             while Instant::now() < until {
                 if let Ok(0) = channel.try_receive(&mut buf) {
@@ -165,21 +231,45 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 break;
             }
-            send(&mut channel, &commands::build_v1_battery_query(), "battery-after-rehandshake", seq, &mut tx_count);
+            send(
+                &mut channel,
+                &commands::build_v1_battery_query(),
+                "battery-after-rehandshake",
+                seq,
+                &mut tx_count,
+            );
         }
         if last_rx.elapsed() > SILENCE_THRESHOLD * 2 {
-            println!("t+{:06.1}s EVENT still silent -> reopen fresh socket", start.elapsed().as_secs_f32());
+            println!(
+                "t+{:06.1}s EVENT still silent -> reopen fresh socket",
+                start.elapsed().as_secs_f32()
+            );
             match open_control_channel(device.mac_address, prefer_v2) {
                 Ok(c) => {
                     channel = c;
                     seq = 0;
-                    send(&mut channel, &[0x00, 0x00], "fresh-handshake", 0, &mut tx_count);
-                    send(&mut channel, &commands::build_v1_battery_query(), "battery-fresh", seq, &mut tx_count);
+                    send(
+                        &mut channel,
+                        &[0x00, 0x00],
+                        "fresh-handshake",
+                        0,
+                        &mut tx_count,
+                    );
+                    send(
+                        &mut channel,
+                        &commands::build_v1_battery_query(),
+                        "battery-fresh",
+                        seq,
+                        &mut tx_count,
+                    );
                     last_rx = Instant::now();
                     silence_action_done = false;
                 }
                 Err(e) => {
-                    println!("t+{:06.1}s EVENT fresh socket FAILED: {e}", start.elapsed().as_secs_f32());
+                    println!(
+                        "t+{:06.1}s EVENT fresh socket FAILED: {e}",
+                        start.elapsed().as_secs_f32()
+                    );
                     std::thread::sleep(Duration::from_secs(10));
                     continue;
                 }

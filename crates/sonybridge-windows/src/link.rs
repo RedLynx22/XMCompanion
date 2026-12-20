@@ -4,12 +4,14 @@
 //! number the next command must use, so commands are queued and each one waits
 //! for its ACK (with retries) exactly like the reference implementations do.
 
-use sonybridge_core::protocol::{MdrFrame, DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER};
+use sonybridge_core::protocol::{
+    MdrFrame, DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
+};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::winsock::ControlChannel;
 
@@ -60,7 +62,9 @@ impl MdrLink {
             let acked = acked.clone();
             let last_rx_ms = last_rx_ms.clone();
             let frames_tx = frames_tx.clone();
-            std::thread::spawn(move || reader_loop(channel, alive, seq, acked, last_rx_ms, frames_tx))
+            std::thread::spawn(move || {
+                reader_loop(channel, alive, seq, acked, last_rx_ms, frames_tx)
+            })
         };
 
         let writer = {
@@ -69,7 +73,9 @@ impl MdrLink {
             let seq = seq.clone();
             let acked = acked.clone();
             let silent_commands = silent_commands.clone();
-            std::thread::spawn(move || writer_loop(channel, command_rx, alive, seq, acked, silent_commands))
+            std::thread::spawn(move || {
+                writer_loop(channel, command_rx, alive, seq, acked, silent_commands)
+            })
         };
 
         (

@@ -2,8 +2,8 @@ use thiserror::Error;
 use windows::core::{GUID, HSTRING, PCWSTR};
 use windows::Win32::Media::Audio::{
     eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive,
-    AudioSessionStateInactive, ERole, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator,
-    DEVICE_STATE_ACTIVE,
+    AudioSessionStateInactive, ERole, IAudioSessionManager2, IMMDeviceEnumerator,
+    MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -75,7 +75,14 @@ fn render_property(endpoint_guid: &str, value_name: &str) -> Option<String> {
     // right after the query and no pointer outlives this function.
     unsafe {
         let mut key = HKEY::default();
-        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(&path), 0, KEY_READ, &mut key).is_err()
+        if RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            &HSTRING::from(&path),
+            0,
+            KEY_READ,
+            &mut key,
+        )
+        .is_err()
         {
             key = HKEY::default();
             if RegOpenKeyExW(
@@ -107,7 +114,11 @@ fn render_property(endpoint_guid: &str, value_name: &str) -> Option<String> {
             return None;
         }
         let chars = (len_bytes as usize / 2).min(buffer.len());
-        Some(String::from_utf16_lossy(&buffer[..chars]).trim_end_matches('\0').to_string())
+        Some(
+            String::from_utf16_lossy(&buffer[..chars])
+                .trim_end_matches('\0')
+                .to_string(),
+        )
     }
 }
 
@@ -231,7 +242,9 @@ impl AudioEndpointSanitizer {
     unsafe fn audio_activity_inner() -> Option<AudioActivity> {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
-        let device = enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia).ok()?;
+        let device = enumerator
+            .GetDefaultAudioEndpoint(eRender, eMultimedia)
+            .ok()?;
 
         let endpoint_id = device
             .GetId()
@@ -250,8 +263,12 @@ impl AudioEndpointSanitizer {
         let mut active_sessions = 0u32;
         let mut silent_sessions = 0u32;
         for index in 0..count {
-            let Ok(session) = sessions.GetSession(index) else { continue };
-            let Ok(state) = session.GetState() else { continue };
+            let Ok(session) = sessions.GetSession(index) else {
+                continue;
+            };
+            let Ok(state) = session.GetState() else {
+                continue;
+            };
             if state == AudioSessionStateActive {
                 active_sessions += 1;
             } else if state == AudioSessionStateInactive {
@@ -301,10 +318,7 @@ impl AudioEndpointSanitizer {
             if path.contains("BTHENUM") {
                 score += 1;
             }
-            if mac_upper
-                .as_deref()
-                .is_some_and(|mac| path.contains(mac))
-            {
+            if mac_upper.as_deref().is_some_and(|mac| path.contains(mac)) {
                 score += 2;
             }
             if score > best_score {

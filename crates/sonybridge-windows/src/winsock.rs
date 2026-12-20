@@ -14,8 +14,8 @@ use std::sync::Arc;
 use thiserror::Error;
 use windows::core::GUID;
 use windows::Win32::Networking::WinSock::{
-    closesocket, connect, ioctlsocket, recv, send, socket, SOCKADDR, SEND_RECV_FLAGS, SOCKET,
-    WSADATA, WSACleanup, WSAGetLastError, WSAStartup, WINSOCK_SOCKET_TYPE, FIONBIO,
+    closesocket, connect, ioctlsocket, recv, send, socket, WSACleanup, WSAGetLastError, WSAStartup,
+    FIONBIO, SEND_RECV_FLAGS, SOCKADDR, SOCKET, WINSOCK_SOCKET_TYPE, WSADATA,
 };
 
 #[derive(Error, Debug)]
@@ -126,7 +126,13 @@ impl SonyControlSocket {
             .map_err(|_| WinSockError::SocketFailed(wsa_last_error()))?;
 
         let addr = SockAddrBth::new(mac_address, &service);
-        let rc = unsafe { connect(fd, addr.as_sockaddr(), std::mem::size_of::<SockAddrBth>() as i32) };
+        let rc = unsafe {
+            connect(
+                fd,
+                addr.as_sockaddr(),
+                std::mem::size_of::<SockAddrBth>() as i32,
+            )
+        };
         if rc != 0 {
             let err = wsa_last_error();
             unsafe {

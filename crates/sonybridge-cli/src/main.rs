@@ -63,9 +63,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Commands::Probe => {
             let result = run_diagnostic_probe().await;
-            println!("Device:      {} ({})", result.device_name, result.mac_address);
-            println!("Channel:     {}", if result.control_channel_open { "open" } else { "unreachable" });
-            println!("Handshake:   {}", if result.handshake_ok { "answered" } else { "no reply" });
+            println!(
+                "Device:      {} ({})",
+                result.device_name, result.mac_address
+            );
+            println!(
+                "Channel:     {}",
+                if result.control_channel_open {
+                    "open"
+                } else {
+                    "unreachable"
+                }
+            );
+            println!(
+                "Handshake:   {}",
+                if result.handshake_ok {
+                    "answered"
+                } else {
+                    "no reply"
+                }
+            );
             println!("Answered:    {}", result.answered.join(", "));
             println!("Silent:      {}", result.silent.join(", "));
             if let Some(pct) = result.battery_percent {
@@ -93,7 +110,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let endpoints = AudioEndpointSanitizer::enumerate_render_endpoints()?;
             println!("Active Audio Render Endpoints ({}):", endpoints.len());
             for ep in endpoints {
-                let status = if ep.is_hands_free { "HANDS-FREE" } else { "STEREO" };
+                let status = if ep.is_hands_free {
+                    "HANDS-FREE"
+                } else {
+                    "STEREO"
+                };
                 let def = if ep.is_default { "*DEFAULT*" } else { "" };
                 println!("[{:10}] {:9} {}", status, def, ep.id);
             }
@@ -112,7 +133,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("Sent ANC set frame: {:02X?}", frame.encode_wire());
 
             let incoming = MdrFrame::new(1, vec![0x02, 0x01, 88, 0x00]);
-            sm.handle_incoming_frame(&incoming).map_err(std::io::Error::other)?;
+            sm.handle_incoming_frame(&incoming)
+                .map_err(std::io::Error::other)?;
             assert_eq!(sm.state.battery.percentage, 88);
             println!("Core invariant verification: PASS");
         }
@@ -122,7 +144,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             session.pump(Duration::from_secs(6))?;
             println!("{}", session.sm.state.battery_line());
             println!("ANC:         {:?}", session.sm.state.anc);
-            println!("EQ:          {:?} bands {:?}", session.sm.state.equalizer.preset, session.sm.state.equalizer.bands);
+            println!(
+                "EQ:          {:?} bands {:?}",
+                session.sm.state.equalizer.preset, session.sm.state.equalizer.bands
+            );
             println!(
                 "Settings:    touch={} pause={} auto_off={} speak_to_chat={}",
                 session.sm.state.settings.touch_sensor_enabled,
@@ -132,13 +157,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             println!(
                 "Audio:       dsee={:?} stable_connection={:?}",
-                session.sm.state.settings.audio.dsee, session.sm.state.settings.audio.stable_connection
+                session.sm.state.settings.audio.dsee,
+                session.sm.state.settings.audio.stable_connection
             );
             println!(
                 "Supported:   {}",
                 [
-                    "battery", "anc", "equalizer", "eq_bands", "dsee", "bluetooth_quality",
-                    "touch", "pause_when_removed", "auto_power_off", "speak_to_chat",
+                    "battery",
+                    "anc",
+                    "equalizer",
+                    "eq_bands",
+                    "dsee",
+                    "bluetooth_quality",
+                    "touch",
+                    "pause_when_removed",
+                    "auto_power_off",
+                    "speak_to_chat",
                     "wind_reduction"
                 ]
                 .iter()
@@ -202,10 +236,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let payloads = build_set_payloads(&what, &value, descriptor, &mut session.sm)?;
             for payload in payloads {
                 println!("TX {}", hex(&payload));
-                session.link.send(&payload).map_err(|_| std::io::Error::other("control channel closed"))?;
+                session
+                    .link
+                    .send(&payload)
+                    .map_err(|_| std::io::Error::other("control channel closed"))?;
             }
             session.pump(Duration::from_secs(4))?;
-            println!("State now:   ANC {:?} | EQ {:?}", session.sm.state.anc, session.sm.state.equalizer.preset);
+            println!(
+                "State now:   ANC {:?} | EQ {:?}",
+                session.sm.state.anc, session.sm.state.equalizer.preset
+            );
         }
     }
 
@@ -253,11 +293,7 @@ impl LiveSession {
             ProtocolVersion::V1
         });
 
-        Ok(Self {
-            link,
-            frames,
-            sm,
-        })
+        Ok(Self { link, frames, sm })
     }
 
     fn bootstrap(&mut self) -> Result<(), Box<dyn std::error::Error>> {
