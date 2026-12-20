@@ -9,6 +9,7 @@
 pub mod audio;
 pub mod autostart;
 pub mod bluetooth;
+pub mod codec;
 pub mod link;
 pub mod probe;
 pub mod winsock;
@@ -19,6 +20,7 @@ pub use bluetooth::{
     ConnectionDiagnostics, DiscoveredDevice, WindowsBluetoothManager, SONY_MDR_V1_UUID,
     SONY_MDR_V2_UUID,
 };
+pub use codec::{read_alt_a2dp_codec, A2dpCodecReport};
 pub use link::{FrameReceiver, MdrLink};
 pub use probe::{run_diagnostic_probe, ProbeResult};
 pub use winsock::{

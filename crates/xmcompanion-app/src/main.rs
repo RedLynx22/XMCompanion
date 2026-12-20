@@ -500,6 +500,15 @@ fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+/// Live A2DP codec for the connected headset, read from the Alternative A2DP Driver registry.
+/// Returns driver_present=false on a stock Microsoft stack, where the codec is not exposed.
+#[tauri::command]
+fn get_a2dp_codec(state: State<AppState>) -> serde_json::Value {
+    let mac = state.sm.lock().unwrap().state.mac_address.clone();
+    let report = xmcompanion_windows::read_alt_a2dp_codec(mac.as_deref());
+    serde_json::to_value(report).unwrap_or_else(|_| serde_json::json!({}))
+}
+
 #[tauri::command]
 fn set_language(state: State<AppState>, lang: String) -> CommandResult {
     let mut cfg = state.config.lock().unwrap();
@@ -1249,6 +1258,7 @@ fn main() {
             get_dashboard_snapshot,
             get_app_config,
             get_app_version,
+            get_a2dp_codec,
             set_language,
             complete_onboarding,
             set_anc_mode,

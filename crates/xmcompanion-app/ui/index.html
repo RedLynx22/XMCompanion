@@ -46,6 +46,9 @@
           </svg>
           <span data-i18n="btn_reconnect">Reconnect</span>
         </button>
+        <button class="btn btn-secondary btn-sm" id="btn-check-updates" title="Check for a new version">
+          <span data-i18n="btn_updates">Updates</span>
+        </button>
       </div>
     </header>
 
@@ -98,6 +101,13 @@
               <span class="battery-status" id="battery-status">Checking connection...</span>
             </div>
           </div>
+        </div>
+
+        <div class="card-header" style="margin-top: 1.35rem;">
+          <h2 data-i18n="codec_title">Audio Codec</h2>
+        </div>
+        <div class="feature-status" id="codec-info">
+          <span class="feature-chip" id="codec-chip">&mdash;</span>
         </div>
 
         <div class="card-header" style="margin-top: 1.35rem;">
@@ -492,6 +502,7 @@
     <footer class="app-footer">
       <span>XMCompanion <span id="ver-footer"></span> • System Tray Active</span>
       <span class="status-fine" id="status-fine">MDR v1 Wire Framing Ready • 0% Idle CPU</span>
+      <span class="update-status" id="update-status"></span>
     </footer>
   </div>
 

@@ -20,6 +20,86 @@ function renderAppVersion() {
   }).catch(() => {});
 }
 
+// Compare dotted versions; true when `latest` is newer than `current`.
+function isNewer(latest, current) {
+  const a = String(latest).split(".").map((n) => parseInt(n, 10) || 0);
+  const b = String(current).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] || 0) > (b[i] || 0)) return true;
+    if ((a[i] || 0) < (b[i] || 0)) return false;
+  }
+  return false;
+}
+
+// Live A2DP codec via the Alternative A2DP Driver registry. Degrades honestly when the
+// driver is absent (a stock Microsoft stack exposes no codec) -- never fabricates a codec.
+function refreshCodecInfo() {
+  invoke("get_a2dp_codec").then((r) => {
+    const box = document.getElementById("codec-info");
+    if (!box || !r) return;
+    box.textContent = "";
+    if (!r.driver_present) {
+      const note = document.createElement("span");
+      note.className = "feature-chip";
+      note.textContent = t("codec_no_driver");
+      const link = document.createElement("a");
+      link.href = "https://www.bluetoothgoodies.com/a2dp/";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "bluetoothgoodies.com/a2dp";
+      box.appendChild(note);
+      box.appendChild(document.createTextNode(" "));
+      box.appendChild(link);
+      return;
+    }
+    const chip = document.createElement("span");
+    chip.className = "feature-chip" + (r.connected ? " on" : "");
+    if (!r.connected) {
+      chip.textContent = t("codec_not_connected");
+    } else {
+      let text = r.codec_name || ("Codec #" + r.codec);
+      if (r.bitrate_kbps) text += " \u00b7 " + r.bitrate_kbps + " kbps";
+      if (r.in_call) text += " \u00b7 " + t("codec_in_call");
+      chip.textContent = text;
+    }
+    box.appendChild(chip);
+  }).catch(() => {});
+}
+
+// Check GitHub Releases for a newer version. Runs at startup and from the Updates button.
+function checkForUpdates(manual) {
+  const status = document.getElementById("update-status");
+  const set = (text, cls) => {
+    if (!status) return;
+    status.textContent = text;
+    status.className = "update-status" + (cls ? " " + cls : "");
+  };
+  if (manual) set(t("update_checking"), "");
+  invoke("get_app_version")
+    .then((current) =>
+      fetch("https://api.github.com/repos/RedLynx22/xmcompanion/releases/latest", {
+        headers: { Accept: "application/vnd.github+json" },
+      }).then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then((rel) => ({
+        current: String(current || ""),
+        latest: String(rel.tag_name || "").replace(/^v/, ""),
+      }))
+    )
+    .then(({ current, latest }) => {
+      if (!latest) throw new Error("no release tag");
+      if (isNewer(latest, current)) {
+        set(t("update_available") + " v" + latest, "update-available");
+      } else {
+        set(t("update_up_to_date"), "");
+      }
+    })
+    .catch(() => {
+      if (manual) set(t("update_error"), "update-error");
+    });
+}
+
 const I18N = {
   en: {
     subtitle: "WH-1000XM3 / XM4 / XM5 Desktop Companion",
@@ -46,7 +126,16 @@ const I18N = {
     dsee_other_output: "audio goes to another device",
     clear_bass: "Clear Bass (DSP Sub-Bass)",
     enforce_a2dp: "Enforce A2DP",
-    autostart_label: "Launch XMCompanion on Windows Login"
+    autostart_label: "Launch XMCompanion on Windows Login",
+    codec_title: "Audio Codec",
+    btn_updates: "Updates",
+    codec_no_driver: "The Windows Bluetooth driver does not expose the audio codec. For codec details and LDAC/aptX support, see the Alternative A2DP Driver:",
+    codec_not_connected: "Not connected",
+    codec_in_call: "In call",
+    update_checking: "Checking for updates...",
+    update_up_to_date: "Up to date",
+    update_available: "New version available:",
+    update_error: "Could not check for updates"
   },
   it: {
     subtitle: "Assistente Desktop Sony WH-1000XM & serie WF",
@@ -73,7 +162,16 @@ const I18N = {
     dsee_other_output: "l'audio va a un altro dispositivo",
     clear_bass: "Clear Bass (Sub-Bassi DSP)",
     enforce_a2dp: "Forza Stereo A2DP",
-    autostart_label: "Avvia XMCompanion all'accesso di Windows"
+    autostart_label: "Avvia XMCompanion all'accesso di Windows",
+    codec_title: "Codec audio",
+    btn_updates: "Aggiornamenti",
+    codec_no_driver: "Il driver Bluetooth di Windows non espone il codec audio. Per i dettagli del codec e il supporto LDAC/aptX, consulta l'Alternative A2DP Driver:",
+    codec_not_connected: "Non connesso",
+    codec_in_call: "In chiamata",
+    update_checking: "Controllo aggiornamenti...",
+    update_up_to_date: "Aggiornato",
+    update_available: "Nuova versione disponibile:",
+    update_error: "Controllo aggiornamenti non riuscito"
   }
 };
 
@@ -140,6 +238,13 @@ function applyLanguage(lang) {
 document.addEventListener("DOMContentLoaded", () => {
   // Show the compiled version (Cargo.toml) in the header badge and footer.
   renderAppVersion();
+
+  // Live A2DP codec (Alternative A2DP Driver) + GitHub update check.
+  refreshCodecInfo();
+  setInterval(refreshCodecInfo, 10000);
+  checkForUpdates(false);
+  const btnCheckUpdates = document.getElementById("btn-check-updates");
+  if (btnCheckUpdates) btnCheckUpdates.addEventListener("click", () => checkForUpdates(true));
 
   // Navigation Tabs
   const navTabs = document.querySelectorAll(".nav-tab");
