@@ -203,6 +203,24 @@ Progress is tracked 1:1 via [GitHub Milestones](https://github.com/DooperDrew/xm
 - [Contributing & Agent Workflow](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md) | [Support Guide](SUPPORT.md) | [Changelog](CHANGELOG.md)
 
+## 🙏 Credits & Acknowledgments
+
+XMCompanion is a fork and continuation of **SonyBridge**, the original project created
+by **Andrea Ferri ([@DooperDrew](https://github.com/DooperDrew))**.
+
+Andrea built the foundation this project stands on: the Sony MDR v1/v2 protocol core,
+the WinRT Bluetooth RFCOMM transport, the Windows Core Audio integration, and the
+original Tauri desktop app. We sincerely thank him for creating this work and releasing
+it under the MIT license.
+
+This fork preserves the original copyright notice (see [LICENSE](LICENSE)) while adding
+our own contributions, maintenance, and distribution. Andrea remains the copyright holder
+of the original code.
+
+- **Original author:** Andrea Ferri — [@DooperDrew](https://github.com/DooperDrew)
+- **Original project:** [DooperDrew/xmcompanion](https://github.com/DooperDrew/xmcompanion)
+- **License:** MIT — original copyright preserved, fork contributions added
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).

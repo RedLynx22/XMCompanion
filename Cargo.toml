@@ -10,7 +10,7 @@ members = [
 [workspace.package]
 version = "0.4.0"
 edition = "2021"
-authors = ["XMCompanion Contributors"]
+authors = ["Andrea Ferri", "XMCompanion Contributors"]
 license = "MIT"
 repository = "https://github.com/RedLynx22/xmcompanion"
 
