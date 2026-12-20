@@ -199,7 +199,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             session.pump(Duration::from_millis(1200))?;
             let descriptor = session.sm.state.anc_descriptor;
             println!("NC/ASM descriptors: {:?}", descriptor);
-            let payloads = build_set_payloads(&what, &value, descriptor)?;
+            let payloads = build_set_payloads(&what, &value, descriptor, &mut session.sm)?;
             for payload in payloads {
                 println!("TX {}", hex(&payload));
                 session.link.send(&payload).map_err(|_| std::io::Error::other("control channel closed"))?;
@@ -298,6 +298,11 @@ impl LiveSession {
                 Ok(frame) => {
                     println!("RX {:02X?}", frame.payload);
                     let _ = self.sm.handle_incoming_frame(&frame);
+                    // Send anything the state machine queued (e.g. the touch GET
+                    // that follows touch-panel slot discovery) so state stays fresh.
+                    for payload in self.sm.drain_outbound() {
+                        let _ = self.link.send(&payload);
+                    }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     self.sm.expire_pending();
@@ -323,6 +328,7 @@ fn build_set_payloads(
     what: &str,
     value: &str,
     descriptor: Option<AncDescriptor>,
+    sm: &mut StateMachine,
 ) -> Result<Vec<Vec<u8>>, Box<dyn std::error::Error>> {
     let onoff = |v: &str| matches!(v.to_lowercase().as_str(), "on" | "1" | "true" | "yes");
 
@@ -359,7 +365,7 @@ fn build_set_payloads(
         }
         "dsee" => Ok(vec![commands::build_v1_dsee_set(onoff(value))]),
         "quality" => Ok(vec![commands::build_v1_bluetooth_quality_set(onoff(value))]),
-        "touch" => Ok(vec![commands::build_v1_touch_set(onoff(value))]),
+        "touch" => Ok(vec![sm.set_v1_touch(onoff(value))]),
         "pause" => Ok(vec![commands::build_v1_pause_set(onoff(value))]),
         "autooff" => Ok(vec![commands::build_v1_auto_off_set(onoff(value))]),
         "speak" => Ok(vec![commands::build_v1_speak_to_chat_set(onoff(value))]),

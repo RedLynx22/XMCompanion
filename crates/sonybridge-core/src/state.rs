@@ -87,7 +87,11 @@ pub struct HeadphoneState {
     pub anc: AncMode,
     /// NC/ASM descriptors as last reported by the headset; writes echo them.
     pub anc_descriptor: Option<AncDescriptor>,
-    /// Setting type the headset reports for the earcup touch panel; set frames echo it.
+    /// General-settings slot that holds the earcup touch panel, discovered via the
+    /// `0xD0` capability queries (firmware-specific). None until discovery runs.
+    pub touch_slot: Option<u8>,
+    /// Setting type of the touch panel (BOOLEAN/LIST), discovered alongside the slot;
+    /// set frames echo it.
     pub touch_descriptor: Option<u8>,
     pub equalizer: EqualizerState,
     pub settings: DeviceSettings,
@@ -105,6 +109,7 @@ impl Default for HeadphoneState {
             battery: BatteryInfo::default(),
             anc: AncMode::default(),
             anc_descriptor: None,
+            touch_slot: None,
             touch_descriptor: None,
             equalizer: EqualizerState::default(),
             settings: DeviceSettings::default(),
@@ -120,6 +125,7 @@ impl HeadphoneState {
         self.status = ConnectionStatus::Connecting;
         self.battery = BatteryInfo::default();
         self.anc_descriptor = None;
+        self.touch_slot = None;
         self.touch_descriptor = None;
         self.capabilities = Capabilities::default();
     }
@@ -169,6 +175,9 @@ pub struct StateMachine {
     /// Inquiries waiting for an answer, with the instant they stop counting as
     /// "pending" and become unsupported.
     pending: Vec<(&'static str, Instant)>,
+    /// Frames the state machine needs sent next (e.g. the touch GET queued once
+    /// the touch-panel slot is discovered). The I/O loop drains and sends these.
+    pending_outbound: Vec<Vec<u8>>,
 }
 
 const INQUIRY_TIMEOUT: Duration = Duration::from_secs(4);
@@ -179,7 +188,14 @@ impl StateMachine {
             state: HeadphoneState::default(),
             seq: 0,
             pending: Vec::new(),
+            pending_outbound: Vec::new(),
         }
+    }
+
+    /// Take the frames queued for sending (e.g. the touch GET that follows
+    /// touch-panel slot discovery). The I/O loop calls this after each frame.
+    pub fn drain_outbound(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.pending_outbound)
     }
 
     pub fn next_seq(&mut self) -> u8 {
@@ -277,7 +293,7 @@ impl StateMachine {
 
     /// One inquiry per feature, so the UI learns what this headset supports.
     pub fn build_query_frames(&mut self) -> Vec<Vec<u8>> {
-        let inquiries: [(&'static str, Vec<u8>); 8] = [
+        let inquiries: [(&'static str, Vec<u8>); 7] = [
             ("battery", commands::build_v1_battery_query()),
             ("anc", commands::build_v1_nc_query()),
             ("equalizer", commands::build_v1_eq_query()),
@@ -286,7 +302,6 @@ impl StateMachine {
                 "bluetooth_quality",
                 commands::build_v1_bluetooth_quality_query(),
             ),
-            ("touch", commands::build_v1_touch_query()),
             ("pause_when_removed", commands::build_v1_pause_query()),
             ("auto_power_off", commands::build_v1_auto_off_query()),
         ];
@@ -299,6 +314,11 @@ impl StateMachine {
 
         self.expect("speak_to_chat");
         frames.push(commands::build_v1_speak_to_chat_query());
+
+        // The touch-panel slot is firmware-specific, so ask the headset which GS
+        // slot holds TOUCH_PANEL_SETTING; the touch GET is sent once that reply
+        // arrives (see handle_incoming_frame), not here.
+        frames.extend(commands::build_v1_gs_capability_queries());
 
         // Wind reduction is a v2-only command: on MDR v1 hardware it never answers.
         if self.state.protocol == Some(ProtocolVersion::V2) {
@@ -386,13 +406,30 @@ impl StateMachine {
                     }
                 }
             }
-            opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => {
-                if let Some(descriptor) = commands::parse_touch_descriptor(&frame.payload) {
-                    self.state.touch_descriptor = Some(descriptor);
+            opcodes::V1_GS_CAP_RET => {
+                if let Some((slot, name, setting_type)) =
+                    commands::parse_v1_gs_capability(&frame.payload)
+                {
+                    if name == commands::TOUCH_PANEL_SETTING {
+                        // The touch panel lives in this GS slot; remember it and
+                        // queue the GET that reads the current state (the I/O loop
+                        // drains pending_outbound and sends it).
+                        self.state.touch_slot = Some(slot);
+                        self.state.touch_descriptor = Some(setting_type);
+                        self.expect("touch");
+                        self.pending_outbound
+                            .push(commands::build_v1_touch_query_with(slot));
+                    }
                 }
-                if let Ok(enabled) = commands::parse_touch_response(&frame.payload) {
-                    self.state.settings.touch_sensor_enabled = enabled;
-                    self.mark_supported("touch");
+            }
+            opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => {
+                if let Ok((slot, enabled)) = commands::parse_touch_response(&frame.payload) {
+                    // Only the discovered touch-panel slot carries the panel state;
+                    // other GS slots answer the same opcode with their own value.
+                    if self.state.touch_slot == Some(slot) {
+                        self.state.settings.touch_sensor_enabled = enabled;
+                        self.mark_supported("touch");
+                    }
                 }
             }
             opcodes::V1_SYSTEM_RET | opcodes::V1_SYSTEM_NOTIFY => {
@@ -435,10 +472,12 @@ impl StateMachine {
         MdrFrame::new(seq, payload)
     }
 
-    /// Payload for setting the earcup touch panel, echoing the reported setting type.
+    /// Payload for setting the earcup touch panel, using the discovered slot and
+    /// setting type (falls back to GS slot 1 / BOOLEAN before discovery runs).
     pub fn set_v1_touch(&mut self, enabled: bool) -> Vec<u8> {
-        let payload =
-            commands::build_v1_touch_set_with(enabled, self.state.touch_descriptor);
+        let slot = self.state.touch_slot.unwrap_or(opcodes::GS_SLOT_1);
+        let setting_type = self.state.touch_descriptor.unwrap_or(0x01);
+        let payload = commands::build_v1_touch_set(enabled, slot, setting_type);
         self.state.settings.touch_sensor_enabled = enabled;
         payload
     }
@@ -567,7 +606,19 @@ mod tests {
         assert_eq!(sm.state.settings.audio.dsee, Some(false));
         assert!(sm.state.capabilities.dsee == Some(true));
 
-        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xD7, 0xD1, 0x02, 0x01]))
+        // Touch panel: GS capability discovery places TOUCH_PANEL_SETTING in slot
+        // 0xD2, then the touch reply for that slot enables the panel.
+        sm.handle_incoming_frame(&MdrFrame::new(
+            1,
+            vec![
+                0xD1, 0xD2, 0x02, 0x13,
+                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
+                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
+                0x00, 0x01,
+            ],
+        ))
+        .unwrap();
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xD7, 0xD2, 0x01, 0x01]))
             .unwrap();
         assert!(sm.state.settings.touch_sensor_enabled);
         assert!(sm.state.capabilities.touch == Some(true));
@@ -598,7 +649,8 @@ mod tests {
         let frames = sm.build_bootstrap_frames();
         assert_eq!(frames[0], vec![0x00, 0x00]);
         assert_eq!(frames[1], vec![0x10, 0x00]);
-        assert_eq!(frames.len(), 10);
+        // handshake + 7 feature queries + speak_to_chat + 3 GS capability probes.
+        assert_eq!(frames.len(), 12);
         assert_eq!(sm.state.capabilities.wind_reduction, Some(false));
         assert!(sm.has_pending());
     }
@@ -632,16 +684,35 @@ mod tests {
     }
 
     #[test]
-    fn touch_set_echoes_the_setting_type_the_headset_reports() {
+    fn touch_set_uses_the_discovered_slot_and_type() {
         let mut sm = StateMachine::new();
-        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0xD7, 0xD1, 0x02, 0x01]))
+        // GS capability reply: TOUCH_PANEL_SETTING in slot 0xD2, BOOLEAN type.
+        sm.handle_incoming_frame(&MdrFrame::new(
+            1,
+            vec![
+                0xD1, 0xD2, 0x02, 0x13,
+                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
+                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
+                0x00, 0x01,
+            ],
+        ))
+        .unwrap();
+        assert_eq!(sm.state.touch_slot, Some(0xD2));
+        assert_eq!(sm.state.touch_descriptor, Some(0x01));
+        // Discovery queues the touch GET for the discovered slot.
+        assert_eq!(sm.drain_outbound(), vec![vec![0xD6, 0xD2]]);
+        assert_eq!(sm.set_v1_touch(false), vec![0xD8, 0xD2, 0x01, 0x00]);
+
+        // A touch reply for a foreign slot must not change the panel state.
+        sm.handle_incoming_frame(&MdrFrame::new(2, vec![0xD7, 0xD1, 0x02, 0x01]))
             .unwrap();
-        assert_eq!(sm.state.touch_descriptor, Some(0x02));
-        assert_eq!(sm.set_v1_touch(false), vec![0xD8, 0xD1, 0x02, 0x00]);
+        assert_eq!(sm.state.settings.touch_sensor_enabled, false);
 
         sm.state.reset_for_reconnect();
+        assert_eq!(sm.state.touch_slot, None);
         assert_eq!(sm.state.touch_descriptor, None);
-        assert_eq!(sm.set_v1_touch(true), vec![0xD8, 0xD1, 0x02, 0x01]);
+        // Before discovery, the set frame falls back to GS slot 1 / BOOLEAN.
+        assert_eq!(sm.set_v1_touch(true), vec![0xD8, 0xD1, 0x01, 0x01]);
     }
 
     #[test]

@@ -48,6 +48,10 @@ pub mod opcodes {
     pub const V1_TOUCH_RET: u8 = 0xD7;
     pub const V1_TOUCH_SET: u8 = 0xD8;
     pub const V1_TOUCH_NOTIFY: u8 = 0xD9;
+    // General-settings capability discovery: the earcup touch-panel slot is
+    // firmware-specific, so the headset names which GS slot holds it.
+    pub const V1_GS_CAP_GET: u8 = 0xD0;
+    pub const V1_GS_CAP_RET: u8 = 0xD1;
     pub const V1_SYSTEM_GET: u8 = 0xF6;
     pub const V1_SYSTEM_RET: u8 = 0xF7;
     pub const V1_SYSTEM_SET: u8 = 0xF8;
@@ -64,6 +68,10 @@ pub mod opcodes {
     pub const SUB_BLUETOOTH_QUALITY: u8 = 0x01;
     pub const SUB_DSEE: u8 = 0x02;
     pub const SUB_TOUCH: u8 = 0xD1;
+    /// General-settings slots probed for TOUCH_PANEL_SETTING (firmware-specific).
+    pub const GS_SLOT_1: u8 = 0xD1;
+    pub const GS_SLOT_2: u8 = 0xD2;
+    pub const GS_SLOT_3: u8 = 0xD3;
 }
 
 /// Equalizer preset names and their MDR v1 wire codes, in the order the
@@ -496,25 +504,36 @@ pub fn parse_audio_response(payload: &[u8]) -> Result<AudioSettings, CommandErro
     }
 }
 
-/// Build MDR v1 touch-sensor inquiry / set frames.
-pub fn build_v1_touch_query() -> Vec<u8> {
-    vec![opcodes::V1_TOUCH_GET, opcodes::SUB_TOUCH]
+/// ASCII name the headset uses in a general-settings capability reply to mark
+/// the slot that holds the earcup touch-panel on/off setting.
+pub const TOUCH_PANEL_SETTING: &str = "TOUCH_PANEL_SETTING";
+
+/// General-settings capability queries, one per GS slot. The touch-panel slot is
+/// firmware-specific, so the headset names which slot holds TOUCH_PANEL_SETTING;
+/// the state machine sends the touch GET once it sees that reply.
+pub fn build_v1_gs_capability_queries() -> Vec<Vec<u8>> {
+    [opcodes::GS_SLOT_1, opcodes::GS_SLOT_2, opcodes::GS_SLOT_3]
+        .iter()
+        .map(|slot| vec![opcodes::V1_GS_CAP_GET, *slot, 0x00])
+        .collect()
 }
 
-/// Setting-type byte the XM3 echoes inside its `0xD7 D1` reply. A set frame that
-/// sends any other type is dropped silently (observed on firmware 4.06).
-pub const DEFAULT_V1_TOUCH_DESCRIPTOR: u8 = 0x02;
-
-pub fn build_v1_touch_set(enabled: bool) -> Vec<u8> {
-    build_v1_touch_set_with(enabled, None)
+/// Build MDR v1 touch-sensor inquiry for a specific general-settings slot.
+pub fn build_v1_touch_query_with(slot: u8) -> Vec<u8> {
+    vec![opcodes::V1_TOUCH_GET, slot]
 }
 
-/// Build the touch-panel set frame, echoing the setting type the headset reported.
-pub fn build_v1_touch_set_with(enabled: bool, descriptor: Option<u8>) -> Vec<u8> {
+/// Touch-panel set frame: `[0xD8][slot][settingType][01/00]`. Slot and setting
+/// type come from general-settings capability discovery (they are firmware-
+/// specific); callers fall back to GS_SLOT_1 / BOOLEAN before discovery runs.
+/// Verified live on WH-1000XM3 firmware 4.06 (2026-12-20): the panel lives in a
+/// GS slot other than the hardcoded 0xD1 (on this unit it is 0xD2, BOOLEAN), and
+/// a set frame drawing a `0x99` rejection or no reply means wrong slot/type.
+pub fn build_v1_touch_set(enabled: bool, slot: u8, setting_type: u8) -> Vec<u8> {
     vec![
         opcodes::V1_TOUCH_SET,
-        opcodes::SUB_TOUCH,
-        descriptor.unwrap_or(DEFAULT_V1_TOUCH_DESCRIPTOR),
+        slot,
+        setting_type,
         if enabled { 0x01 } else { 0x00 },
     ]
 }
@@ -534,8 +553,11 @@ pub fn parse_touch_descriptor(payload: &[u8]) -> Option<u8> {
     }
 }
 
-/// Parse MDR v1 `0xD7`/`0xD9` touch response (byte 3 is `1` when enabled).
-pub fn parse_touch_response(payload: &[u8]) -> Result<bool, CommandError> {
+/// Parse MDR v1 `0xD7`/`0xD9` touch reply: `[opcode][slot][type][value]`.
+/// Returns `(slot, enabled)`; the caller matches `slot` against the discovered
+/// touch-panel slot, because other GS slots answer the same opcode with their
+/// own value.
+pub fn parse_touch_response(payload: &[u8]) -> Result<(u8, bool), CommandError> {
     if payload.len() < 4 {
         return Err(CommandError::PayloadTooShort(
             payload.first().copied().unwrap_or(opcodes::V1_TOUCH_RET),
@@ -543,14 +565,31 @@ pub fn parse_touch_response(payload: &[u8]) -> Result<bool, CommandError> {
         ));
     }
     match payload[0] {
-        opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => {
-            if payload[1] != opcodes::SUB_TOUCH {
-                return Err(CommandError::UnknownCommand(payload[1]));
-            }
-            Ok(payload[3] != 0)
-        }
+        opcodes::V1_TOUCH_RET | opcodes::V1_TOUCH_NOTIFY => Ok((payload[1], payload[3] != 0)),
         other => Err(CommandError::UnknownCommand(other)),
     }
+}
+
+/// Parse a `0xD1` general-settings capability reply. Layout:
+/// `[0xD1][slot][nameFormat][nameLen][name…][descLen][desc…][settingType]`.
+/// Returns `(slot, ascii_name, setting_type)` when well-formed; the caller looks
+/// for `name == TOUCH_PANEL_SETTING` to learn the touch-panel slot and type.
+pub fn parse_v1_gs_capability(payload: &[u8]) -> Option<(u8, String, u8)> {
+    if payload.len() < 5 || payload[0] != opcodes::V1_GS_CAP_RET {
+        return None;
+    }
+    let slot = payload[1];
+    let name_len = payload[3] as usize;
+    if payload.len() < 4 + name_len + 2 {
+        return None;
+    }
+    let name = String::from_utf8_lossy(&payload[4..4 + name_len]).into_owned();
+    let desc_len = payload[4 + name_len] as usize;
+    let setting_type_idx = 4 + name_len + 1 + desc_len;
+    if payload.len() <= setting_type_idx {
+        return None;
+    }
+    Some((slot, name, payload[setting_type_idx]))
 }
 
 /// Build MDR v1 system-settings frames (`0xF6`/`0xF8` + sub-opcode).
@@ -769,16 +808,29 @@ mod tests {
             parse_audio_response(&[0xE7, 0x01, 0x00, 0x00]).unwrap().stable_connection,
             Some(false)
         );
-        assert!(parse_touch_response(&[0xD7, 0xD1, 0x02, 0x01]).unwrap());
-        // The XM3 declares setting type 0x02 for the touch panel; a set frame that
-        // sends 0x01 is ignored by the firmware, so the reply type must be echoed.
+        // Touch reply returns (slot, enabled); the state machine matches the slot
+        // against the discovered touch-panel slot.
+        assert_eq!(parse_touch_response(&[0xD7, 0xD2, 0x01, 0x01]).unwrap(), (0xD2, true));
+        assert_eq!(parse_touch_response(&[0xD9, 0xD2, 0x01, 0x00]).unwrap(), (0xD2, false));
+        // Set frame echoes the discovered slot + setting type.
+        assert_eq!(
+            build_v1_touch_set(false, 0xD2, 0x01),
+            vec![0xD8, 0xD2, 0x01, 0x00]
+        );
+        assert_eq!(build_v1_touch_set(true, 0xD2, 0x01), vec![0xD8, 0xD2, 0x01, 0x01]);
+        // parse_touch_descriptor still reads the echoed type byte off a touch reply.
         assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1, 0x02, 0x01]), Some(0x02));
         assert_eq!(parse_touch_descriptor(&[0x08, 0x01, 0x02]), None);
+        // GS capability reply identifies the touch-panel slot + type.
         assert_eq!(
-            build_v1_touch_set_with(false, Some(0x02)),
-            vec![0xD8, 0xD1, 0x02, 0x00]
+            parse_v1_gs_capability(&[
+                0xD1, 0xD2, 0x02, 0x13,
+                b'T', b'O', b'U', b'C', b'H', b'_', b'P', b'A', b'N', b'E', b'L', b'_',
+                b'S', b'E', b'T', b'T', b'I', b'N', b'G',
+                0x00, 0x01,
+            ]),
+            Some((0xD2, "TOUCH_PANEL_SETTING".to_string(), 0x01))
         );
-        assert_eq!(build_v1_touch_set(true), vec![0xD8, 0xD1, 0x02, 0x01]);
     }
 
     #[test]

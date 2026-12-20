@@ -366,10 +366,16 @@ fn spawn_bootstrap(session: Arc<Session>, sm: Arc<Mutex<StateMachine>>, app: tau
         while !stop.load(Ordering::Relaxed) && session.link.alive() {
             match frames.recv_timeout(Duration::from_millis(250)) {
                 Ok(frame) => {
-                    let changed = {
+                    let (changed, outbound) = {
                         let mut guard = sm.lock().unwrap();
-                        guard.handle_incoming_frame(&frame).unwrap_or(false)
+                        let changed = guard.handle_incoming_frame(&frame).unwrap_or(false);
+                        (changed, guard.drain_outbound())
                     };
+                    // Send anything the state machine queued (e.g. the touch GET
+                    // that follows touch-panel slot discovery).
+                    for payload in outbound {
+                        session.link.send(&payload).ok();
+                    }
                     if changed && last_emit.elapsed() > Duration::from_millis(150) {
                         last_emit = Instant::now();
                         push_state(&app, &sm);
