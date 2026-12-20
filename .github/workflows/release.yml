@@ -80,6 +80,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/SonyBridge-Setup.exe
+            dist/XMCompanion-Setup.exe
             dist/*.zip
           body_path: release_body.md

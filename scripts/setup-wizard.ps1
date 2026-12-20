@@ -117,7 +117,7 @@ if ($ScriptDir -match 'v(\d+\.\d+\.\d+)') {
 # -----------------------------------------------------------------------------
 # 2. Core Installation Worker Function
 # -----------------------------------------------------------------------------
-function Install-SonyBridgePackage {
+function Install-XMCompanionPackage {
     param (
         [string]$DestinationDir,
         [bool]$AddDesktopShortcut,
@@ -159,13 +159,16 @@ function Install-SonyBridgePackage {
         Join-Path $SourceDir "sonybridge-app.exe"
     }
 
-    # Ensure both XMCompanion.exe and sonybridge-app.exe are present in destination
+    # Install the application binary under its product name
     Copy-Item $SrcAppExe -Destination (Join-Path $DestinationDir "XMCompanion.exe") -Force
-    Copy-Item $SrcAppExe -Destination (Join-Path $DestinationDir "sonybridge-app.exe") -Force
 
-    $CliSource = Join-Path $SourceDir "sonybridge-cli.exe"
+    $CliSource = if (Test-Path (Join-Path $SourceDir "XMCompanion-cli.exe")) {
+        Join-Path $SourceDir "XMCompanion-cli.exe"
+    } else {
+        Join-Path $SourceDir "sonybridge-cli.exe"
+    }
     if (Test-Path $CliSource) {
-        Copy-Item $CliSource -Destination $DestinationDir -Force
+        Copy-Item $CliSource -Destination (Join-Path $DestinationDir "XMCompanion-cli.exe") -Force
     }
 
     # Locales
@@ -215,10 +218,10 @@ function Install-SonyBridgePackage {
         $s1.Description = "XMCompanion - Windows 10/11 Companion for Sony WH-1000XM & WF Headphones."
         $s1.Save()
 
-        if (Test-Path (Join-Path $DestinationDir "sonybridge-cli.exe")) {
+        if (Test-Path (Join-Path $DestinationDir "XMCompanion-cli.exe")) {
             $s2 = $WshShell.CreateShortcut((Join-Path $StartMenuDir "XMCompanion Diagnostic Probe.lnk"))
             $s2.TargetPath = "powershell.exe"
-            $s2.Arguments = "-NoExit -Command `"& '$DestinationDir\sonybridge-cli.exe' probe`""
+            $s2.Arguments = "-NoExit -Command `"& '$DestinationDir\XMCompanion-cli.exe' probe`""
             $s2.WorkingDirectory = $DestinationDir
             $s2.Description = "Run XMCompanion Bluetooth RFCOMM & Windows Core Audio diagnostic probe."
             $s2.Save()
@@ -289,7 +292,7 @@ function Install-SonyBridgePackage {
 if ($Silent) {
     Write-Host "XMCompanion Silent Setup starting..." -ForegroundColor Cyan
     Write-Host "Target Directory: $TargetDir"
-    Install-SonyBridgePackage `
+    Install-XMCompanionPackage `
         -DestinationDir $TargetDir `
         -AddDesktopShortcut:$ResolvedDesktopShortcut `
         -AddStartMenuShortcut:$ResolvedStartMenuShortcut `
@@ -301,11 +304,7 @@ if ($Silent) {
 
     if ($ResolvedLaunchOnFinish) {
         Write-Host "Launching XMCompanion..." -ForegroundColor Cyan
-        $ExeToLaunch = if (Test-Path (Join-Path $TargetDir "XMCompanion.exe")) {
-            Join-Path $TargetDir "XMCompanion.exe"
-        } else {
-            Join-Path $TargetDir "sonybridge-app.exe"
-        }
+        $ExeToLaunch = Join-Path $TargetDir "XMCompanion.exe"
         Start-Process -FilePath $ExeToLaunch -WorkingDirectory $TargetDir
     }
     Write-Host "Silent installation completed successfully." -ForegroundColor Green
@@ -340,7 +339,7 @@ if ($NoGui) {
     $ResolvedLaunchOnFinish = ($ansLaunch -notmatch "^[nN]")
 
     Write-Host "`nStarting installation..." -ForegroundColor Cyan
-    Install-SonyBridgePackage `
+    Install-XMCompanionPackage `
         -DestinationDir $TargetDir `
         -AddDesktopShortcut:$ResolvedDesktopShortcut `
         -AddStartMenuShortcut:$ResolvedStartMenuShortcut `
@@ -351,11 +350,7 @@ if ($NoGui) {
         }
 
     if ($ResolvedLaunchOnFinish) {
-        $ExeToLaunch = if (Test-Path (Join-Path $TargetDir "XMCompanion.exe")) {
-            Join-Path $TargetDir "XMCompanion.exe"
-        } else {
-            Join-Path $TargetDir "sonybridge-app.exe"
-        }
+        $ExeToLaunch = Join-Path $TargetDir "XMCompanion.exe"
         Start-Process -FilePath $ExeToLaunch -WorkingDirectory $TargetDir
     }
 
@@ -741,7 +736,7 @@ $btnNext.Add_Click({
         }
 
         try {
-            Install-SonyBridgePackage `
+            Install-XMCompanionPackage `
                 -DestinationDir $chosenDir `
                 -AddDesktopShortcut:$chkDesktop.Checked `
                 -AddStartMenuShortcut:$chkStartMenu.Checked `
@@ -777,11 +772,7 @@ $btnCancel.Add_Click({
     if ($script:CurrentStep -eq 4) {
         $finalDir = $txtTargetDir.Text.Trim()
         if ($chkLaunchNow.Checked) {
-            $AppExe = if (Test-Path (Join-Path $finalDir "XMCompanion.exe")) {
-                Join-Path $finalDir "XMCompanion.exe"
-            } else {
-                Join-Path $finalDir "sonybridge-app.exe"
-            }
+            $AppExe = Join-Path $finalDir "XMCompanion.exe"
             if (Test-Path $AppExe) {
                 if ($chkOpenPairing.Checked) {
                     Start-Process -FilePath $AppExe -ArgumentList "--pair" -WorkingDirectory $finalDir

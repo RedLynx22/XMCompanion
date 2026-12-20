@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Generates WinGet (multi-file 1.9.0 + singleton) and Scoop package manifests for a given SonyBridge release.
+    Generates WinGet (multi-file 1.9.0 + singleton) and Scoop package manifests for a given XMCompanion release.
 
 .DESCRIPTION
     Calculates the SHA256 of the distribution zip and updates the manifest files in packaging/
@@ -10,7 +10,7 @@
     The release version (e.g. "0.2.0"). If omitted, reads from Cargo.toml.
 
 .PARAMETER ArchivePath
-    Path to the release ZIP. Defaults to dist\SonyBridge-v<Version>-windows-x64.zip.
+    Path to the release ZIP. Defaults to the portable release archive (XMCompanion-v<Version>-portable.zip).
 
 .EXAMPLE
     .\scripts\generate-manifests.ps1
@@ -38,14 +38,12 @@ if (-not $Version) {
 }
 if (-not $Version) { $Version = "0.2.0" }
 
-Write-Host "Generating package manifests for XMCompanion / SonyBridge v$Version..." -ForegroundColor Cyan
+Write-Host "Generating package manifests for XMCompanion v$Version..." -ForegroundColor Cyan
 
 if (-not $ArchivePath) {
     $CandArchives = @(
-        (Join-Path $RepoRoot "dist\v$Version\XMCompanion-v$Version-windows-x64.zip"),
-        (Join-Path $RepoRoot "dist\XMCompanion-v$Version-windows-x64.zip"),
-        (Join-Path $RepoRoot "dist\v$Version\SonyBridge-v$Version-windows-x64.zip"),
-        (Join-Path $RepoRoot "dist\SonyBridge-v$Version-windows-x64.zip")
+        (Join-Path $RepoRoot "dist\v$Version\XMCompanion-v$Version-portable.zip"),
+        (Join-Path $RepoRoot "dist\XMCompanion-v$Version-portable.zip")
     )
     foreach ($cand in $CandArchives) {
         if (Test-Path $cand) {
@@ -66,13 +64,13 @@ Write-Host "SHA256:  $Hash" -ForegroundColor Green
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
-# 1. Output WinGet Multi-File 1.9.0 Manifests (packaging/winget/manifests/d/DooperDrew/SonyBridge/<Version>/)
-$WingetDir = Join-Path $RepoRoot "packaging\winget\manifests\d\DooperDrew\SonyBridge\$Version"
+# 1. Output WinGet Multi-File 1.9.0 Manifests (packaging/winget/manifests/d/DooperDrew/XMCompanion/<Version>/)
+$WingetDir = Join-Path $RepoRoot "packaging\winget\manifests\d\DooperDrew\XMCompanion\$Version"
 New-Item -ItemType Directory -Path $WingetDir -Force | Out-Null
 
 $VersionYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
-PackageIdentifier: DooperDrew.SonyBridge
+PackageIdentifier: DooperDrew.XMCompanion
 PackageVersion: $Version
 DefaultLocale: en-US
 ManifestType: version
@@ -81,18 +79,18 @@ ManifestVersion: 1.9.0
 
 $InstallerYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
-PackageIdentifier: DooperDrew.SonyBridge
+PackageIdentifier: DooperDrew.XMCompanion
 PackageVersion: $Version
 InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
-  - RelativeFilePath: sonybridge-app.exe
-    PortableCommandAlias: sonybridge
-  - RelativeFilePath: sonybridge-cli.exe
-    PortableCommandAlias: sonybridge-cli
+  - RelativeFilePath: XMCompanion.exe
+    PortableCommandAlias: xmcompanion
+  - RelativeFilePath: XMCompanion-cli.exe
+    PortableCommandAlias: xmcompanion-cli
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-windows-x64.zip
+    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
     InstallerSha256: $Hash
     UpgradeBehavior: install
 ManifestType: installer
@@ -101,21 +99,21 @@ ManifestVersion: 1.9.0
 
 $LocaleYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
-PackageIdentifier: DooperDrew.SonyBridge
+PackageIdentifier: DooperDrew.XMCompanion
 PackageVersion: $Version
 PackageLocale: en-US
 Publisher: DooperDrew
 PublisherUrl: https://github.com/DooperDrew
 PublisherSupportUrl: https://github.com/DooperDrew/xmcompanion/issues
 Author: DooperDrew
-PackageName: SonyBridge
+PackageName: XMCompanion
 PackageUrl: https://github.com/DooperDrew/xmcompanion
 License: MIT
 LicenseUrl: https://github.com/DooperDrew/xmcompanion/blob/main/LICENSE
 Copyright: Copyright (c) 2026 DooperDrew
 ShortDescription: Native Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 Bluetooth headphones.
 Description: |
-  SonyBridge / XMCompanion is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
+  XMCompanion is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
   (WH-1000XM3, WH-1000XM4, WH-1000XM5, and WF series). Features real-time battery monitoring, Active Noise Canceling (ANC)
   and 20-step Ambient Sound control, 5-band hardware Equalizer and Clear Bass tuning, 1-click Sound Profiles,
   and smart Windows Core Audio Stereo (A2DP) routing with 0% idle CPU.
@@ -137,20 +135,20 @@ ManifestType: defaultLocale
 ManifestVersion: 1.9.0
 "@
 
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.SonyBridge.yaml"), $VersionYaml, $Utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.SonyBridge.installer.yaml"), $InstallerYaml, $Utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.SonyBridge.locale.en-US.yaml"), $LocaleYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.yaml"), $VersionYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.installer.yaml"), $InstallerYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.locale.en-US.yaml"), $LocaleYaml, $Utf8NoBom)
 Write-Host "  -> WinGet 1.9.0 manifests written to: $WingetDir" -ForegroundColor Green
 
-# Also keep singleton convenience manifest at packaging/winget/DooperDrew.SonyBridge.yaml
-$SingletonPath = Join-Path $RepoRoot "packaging\winget\DooperDrew.SonyBridge.yaml"
+# Also keep singleton convenience manifest at packaging/winget/DooperDrew.XMCompanion.yaml
+$SingletonPath = Join-Path $RepoRoot "packaging\winget\DooperDrew.XMCompanion.yaml"
 $SingletonYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
-PackageIdentifier: DooperDrew.SonyBridge
+PackageIdentifier: DooperDrew.XMCompanion
 PackageVersion: $Version
 PackageLocale: en-US
 Publisher: DooperDrew
-PackageName: SonyBridge
+PackageName: XMCompanion
 PackageUrl: https://github.com/DooperDrew/xmcompanion
 License: MIT
 ShortDescription: Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 headphones (Battery, ANC, 5-Band EQ, Clear Bass, A2DP routing).
@@ -161,11 +159,11 @@ Installers:
     InstallerType: zip
     NestedInstallerType: portable
     NestedInstallerFiles:
-      - RelativeFilePath: sonybridge-app.exe
-        PortableCommandAlias: sonybridge
-      - RelativeFilePath: sonybridge-cli.exe
-        PortableCommandAlias: sonybridge-cli
-    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-windows-x64.zip
+      - RelativeFilePath: XMCompanion.exe
+        PortableCommandAlias: xmcompanion
+      - RelativeFilePath: XMCompanion-cli.exe
+        PortableCommandAlias: xmcompanion-cli
+    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
     InstallerSha256: $Hash
 "@
 [System.IO.File]::WriteAllText($SingletonPath, $SingletonYaml, $Utf8NoBom)
@@ -182,35 +180,35 @@ $ScoopJson = @"
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-windows-x64.zip",
+            "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip",
             "hash": "$HashLower"
         }
     },
     "bin": [
         [
-            "sonybridge-app.exe",
-            "sonybridge"
+            "XMCompanion.exe",
+            "xmcompanion"
         ],
-        "sonybridge-cli.exe"
+        "XMCompanion-cli.exe"
     ],
     "shortcuts": [
         [
-            "sonybridge-app.exe",
-            "SonyBridge"
+            "XMCompanion.exe",
+            "XMCompanion"
         ]
     ],
     "checkver": "github",
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v`$version/XMCompanion-v`$version-windows-x64.zip"
+                "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v`$version/XMCompanion-v`$version-portable.zip"
             }
         }
     }
 }
 "@
 
-[System.IO.File]::WriteAllText((Join-Path $ScoopDir "sonybridge.json"), $ScoopJson, $Utf8NoBom)
-Write-Host "  -> Scoop manifest written to: $(Join-Path $ScoopDir 'sonybridge.json')" -ForegroundColor Green
+[System.IO.File]::WriteAllText((Join-Path $ScoopDir "xmcompanion.json"), $ScoopJson, $Utf8NoBom)
+Write-Host "  -> Scoop manifest written to: $(Join-Path $ScoopDir 'xmcompanion.json')" -ForegroundColor Green
 
 Write-Host "`nAll package distribution manifests generated successfully!" -ForegroundColor Cyan

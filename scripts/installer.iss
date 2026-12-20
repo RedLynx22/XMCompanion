@@ -5,8 +5,9 @@
 #define MyAppPublisher "DooperDrew & XMCompanion Contributors"
 #define MyAppURL "https://github.com/DooperDrew/xmcompanion"
 #define MyAppExeName "XMCompanion.exe"
-#define MyLegacyExeName "sonybridge-app.exe"
-#define MyCliExeName "sonybridge-cli.exe"
+#define MyCliExeName "XMCompanion-cli.exe"
+#define CargoAppBin "sonybridge-app.exe"
+#define CargoCliBin "sonybridge-cli.exe"
 
 [Setup]
 AppId={{8E74A9D2-51C0-4A9E-9B42-7C8F901D2A3B}
@@ -28,7 +29,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-CloseApplicationsFilter={#MyAppExeName},{#MyLegacyExeName},{#MyCliExeName}
+CloseApplicationsFilter={#MyAppExeName},{#MyCliExeName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
@@ -42,9 +43,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "Start XMCompanion automatically at Windows sign-in"; GroupDescription: "Startup options:"
 
 [Files]
-Source: "..\target\release\{#MyLegacyExeName}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
-Source: "..\target\release\{#MyLegacyExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\target\release\{#MyCliExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\target\release\{#CargoAppBin}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
+Source: "..\target\release\{#CargoCliBin}"; DestDir: "{app}"; DestName: "{#MyCliExeName}"; Flags: ignoreversion
 Source: "..\crates\sonybridge-app\locales\*"; DestDir: "{app}\locales"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -76,7 +76,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
-  Exec('taskkill.exe', '/F /IM XMCompanion.exe /IM sonybridge-app.exe /IM sonybridge-cli.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM XMCompanion.exe /IM XMCompanion-cli.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
 end;
 
@@ -84,6 +84,6 @@ function InitializeUninstall(): Boolean;
 var
   ResultCode: Integer;
 begin
-  Exec('taskkill.exe', '/F /IM XMCompanion.exe /IM sonybridge-app.exe /IM sonybridge-cli.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM XMCompanion.exe /IM XMCompanion-cli.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := True;
 end;

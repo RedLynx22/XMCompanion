@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Compiles the workspace in release mode, validates artifacts, creates a single standalone installer (XMCompanion-Setup.exe),
-    assembles a clean portable bundle (XMCompanion-v<Version>-portable.zip and XMCompanion-v<Version>-windows-x64.zip),
+    assembles a clean portable bundle (XMCompanion-v<Version>-portable.zip),
     creates an isolated per-version distribution folder (dist/v<Version>/) containing all standalone executables,
     scripts, and archives for seamless testing, and updates WinGet and Scoop manifests.
 
@@ -73,13 +73,9 @@ if (-not (Test-Path $VersionDistDir)) {
     New-Item -ItemType Directory -Path $VersionDistDir -Force | Out-Null
 }
 
-$PackageName = "XMCompanion-v$Version-windows-x64"
 $PortableName = "XMCompanion-v$Version-portable"
-$LegacyPackageName = "SonyBridge-v$Version-windows-x64"
-$StageDir = Join-Path $DistRoot "staging\$PackageName"
-$ZipPath = Join-Path $VersionDistDir "$PackageName.zip"
-$PortableZipPath = Join-Path $VersionDistDir "$PortableName.zip"
-$LegacyZipPath = Join-Path $VersionDistDir "$LegacyPackageName.zip"
+$StageDir = Join-Path $DistRoot "staging\$PortableName"
+$ZipPath = Join-Path $VersionDistDir "$PortableName.zip"
 
 # 1. Build workspace in release mode
 if (-not $SkipBuild) {
@@ -110,20 +106,15 @@ Write-Host "`n[3/6] Staging single-file installer & binaries into dist\v$Version
 $SetupExeName = "XMCompanion-Setup.exe"
 $VersionedSetupExeName = "XMCompanion-v$Version-Setup.exe"
 
-# Copy binaries into dedicated version directory (both XMCompanion.exe and sonybridge-app.exe)
+# Stage the application binary under its product name (XMCompanion.exe) and the
+# diagnostic CLI as XMCompanion-cli.exe. Legacy sonybridge-* copies are dropped.
 Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir "XMCompanion.exe") -Force
-Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir "sonybridge-app.exe") -Force
-Copy-Item -Path $CliExe -Destination (Join-Path $VersionDistDir "sonybridge-cli.exe") -Force
+Copy-Item -Path $CliExe -Destination (Join-Path $VersionDistDir "XMCompanion-cli.exe") -Force
 Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir $SetupExeName) -Force
 Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir $VersionedSetupExeName) -Force
 
-# Provide legacy installer name for backwards compatibility
-Copy-Item -Path $AppExe -Destination (Join-Path $VersionDistDir "SonyBridge-Setup.exe") -Force
-
-# Also provide root dist copies for compatibility
+# Publish the installer to the root dist/ folder (the release uploads it).
 Copy-Item -Path $AppExe -Destination (Join-Path $DistRoot $SetupExeName) -Force
-Copy-Item -Path $AppExe -Destination (Join-Path $DistRoot $VersionedSetupExeName) -Force
-Copy-Item -Path $AppExe -Destination (Join-Path $DistRoot "SonyBridge-Setup.exe") -Force
 
 Write-Host "  - Staged standalone installer: $VersionDistDir\$SetupExeName" -ForegroundColor Green
 
@@ -167,8 +158,7 @@ if (Test-Path $StageDir) { Remove-Item -Path $StageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
 
 Copy-Item $AppExe -Destination (Join-Path $StageDir "XMCompanion.exe") -Force
-Copy-Item $AppExe -Destination (Join-Path $StageDir "sonybridge-app.exe") -Force
-Copy-Item $CliExe -Destination $StageDir -Force
+Copy-Item $CliExe -Destination (Join-Path $StageDir "XMCompanion-cli.exe") -Force
 
 $LocalesSrc = Join-Path $RepoRoot "crates\sonybridge-app\locales"
 $LocalesDst = Join-Path $StageDir "locales"
@@ -205,16 +195,11 @@ if (Test-Path $UserGuidePath) {
 }
 
 if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force }
-if (Test-Path $PortableZipPath) { Remove-Item -Path $PortableZipPath -Force }
 
 Compress-Archive -Path "$StageDir\*" -DestinationPath $ZipPath -CompressionLevel Optimal -Force
-Copy-Item -Path $ZipPath -Destination $PortableZipPath -Force
-Copy-Item -Path $ZipPath -Destination $LegacyZipPath -Force
 
 # Copy the single portable archive to root dist/ (the release uploads dist/*.zip).
-# The windows-x64 and legacy SonyBridge aliases are no longer published to avoid
-# shipping the same binary three times under different names.
-Copy-Item -Path $PortableZipPath -Destination (Join-Path $DistRoot "$PortableName.zip") -Force
+Copy-Item -Path $ZipPath -Destination (Join-Path $DistRoot "$PortableName.zip") -Force
 
 # Cleanup staging directory
 Remove-Item -Path (Join-Path $DistRoot "staging") -Recurse -Force
@@ -222,8 +207,6 @@ Remove-Item -Path (Join-Path $DistRoot "staging") -Recurse -Force
 $ZipInfo = Get-Item $ZipPath
 $SizeMB = [math]::Round($ZipInfo.Length / 1MB, 2)
 Write-Host "  - Portable package created: $ZipPath ($SizeMB MB)" -ForegroundColor Green
-Write-Host "  - Portable alias created:   $PortableZipPath" -ForegroundColor Green
-Write-Host "  - Legacy package alias:     $LegacyZipPath" -ForegroundColor Green
 
 # 6. Auto-generate WinGet and Scoop package manifests
 Write-Host "`n[6/6] Generating distribution manifests (WinGet & Scoop)..." -ForegroundColor Cyan
