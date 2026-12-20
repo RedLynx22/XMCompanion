@@ -1,7 +1,9 @@
 ; Inno Setup Script for XMCompanion
 ; Zero-elevation Windows installer for Sony Bluetooth Headphones (WH-1000XM3 / XM4 / XM5)
 #define MyAppName "XMCompanion"
-#define MyAppVersion "0.3.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
+#endif
 #define MyAppPublisher "DooperDrew & XMCompanion Contributors"
 #define MyAppURL "https://github.com/DooperDrew/xmcompanion"
 #define MyAppExeName "XMCompanion.exe"

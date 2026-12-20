@@ -62,19 +62,26 @@ jobs:
         run: |
           # Prepend the new section right after the changelog intro, before the
           # first existing version heading, preserving the curated history.
+          # Idempotent: when this version's section is already present (workflow
+          # re-run or re-cut tag), leave the curated changelog untouched.
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
           $section = Get-Content release_body.md -Raw
           $cl = Get-Content CHANGELOG.md -Raw
-          $j = $cl.IndexOf("## [")
-          if ($j -lt 0) { $j = $cl.Length }
-          $updated = $cl.Substring(0, $j) + $section + "`n" + $cl.Substring($j)
-          Set-Content -Path CHANGELOG.md -Value $updated -NoNewline -Encoding utf8
+          if ($cl.Contains("## [$version]")) {
+              Write-Host "CHANGELOG.md already contains the [$version] section; skipping changelog update."
+          } else {
+              $j = $cl.IndexOf("## [")
+              if ($j -lt 0) { $j = $cl.Length }
+              $updated = $cl.Substring(0, $j) + $section + "`n" + $cl.Substring($j)
+              Set-Content -Path CHANGELOG.md -Value $updated -NoNewline -Encoding utf8
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add CHANGELOG.md
-          git commit -m "docs(changelog): update for $env:GITHUB_REF_NAME"
-          # The tag sits on main's tip, so pushing HEAD to main fast-forwards it.
-          git push origin HEAD:main
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add CHANGELOG.md
+              git commit -m "docs(changelog): update for $env:GITHUB_REF_NAME"
+              # The tag sits on main's tip, so pushing HEAD to main fast-forwards it.
+              git push origin HEAD:main
+          }
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
