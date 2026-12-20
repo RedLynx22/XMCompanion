@@ -58,7 +58,7 @@ pub enum ProtocolVersion {
     V2,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct BatteryInfo {
     /// Battery percentage as reported by the headset.
     pub percentage: u8,
@@ -66,16 +66,6 @@ pub struct BatteryInfo {
     /// `false` until the headset has actually answered a battery inquiry, so the
     /// UI can show "--" instead of inventing a level.
     pub reported: bool,
-}
-
-impl Default for BatteryInfo {
-    fn default() -> Self {
-        Self {
-            percentage: 0,
-            charging: false,
-            reported: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

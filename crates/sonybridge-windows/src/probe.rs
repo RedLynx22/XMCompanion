@@ -139,7 +139,7 @@ pub async fn run_diagnostic_probe() -> ProbeResult {
         .collect();
     let silent: Vec<String> = features
         .iter()
-        .filter(|f| sm.state.capabilities.is_supported(f) == false)
+        .filter(|f| !sm.state.capabilities.is_supported(f))
         .map(|f| f.to_string())
         .collect();
 

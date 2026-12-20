@@ -86,11 +86,13 @@ impl MdrLink {
     }
 
     /// Queue one command payload for delivery.
-    pub fn send(&self, payload: &[u8]) -> Result<(), ()> {
+    pub fn send(&self, payload: &[u8]) -> Result<(), std::io::Error> {
         if !self.alive() {
-            return Err(());
+            return Err(std::io::Error::other("control channel is closed"));
         }
-        self.command_tx.send(payload.to_vec()).map_err(|_| ())
+        self.command_tx
+            .send(payload.to_vec())
+            .map_err(|e| std::io::Error::other(e.to_string()))
     }
 
     pub fn alive(&self) -> bool {

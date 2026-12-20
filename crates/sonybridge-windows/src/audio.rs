@@ -173,7 +173,7 @@ impl AudioEndpointSanitizer {
                                 || lower_id.contains("bthhfenum")
                                 || lower_id.contains("0000111e");
                             let is_default = !default_id.is_empty() && id == default_id;
-                            let guid = id.split('.').last().unwrap_or(&id).to_string();
+                            let guid = id.split('.').next_back().unwrap_or(&id).to_string();
                             let device_path =
                                 render_property(&guid, "{b3f8fa53-0004-438e-9003-51a46e139bfc},2");
 
@@ -261,7 +261,7 @@ impl AudioEndpointSanitizer {
 
         let guid = endpoint_id
             .split('.')
-            .last()
+            .next_back()
             .unwrap_or(&endpoint_id)
             .to_string();
 

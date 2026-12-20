@@ -143,7 +143,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ]
                 .iter()
                 .filter(|f| session.sm.state.capabilities.is_supported(f))
-                .map(|f| *f)
+                .copied()
                 .collect::<Vec<_>>()
                 .join(", ")
             );
@@ -222,7 +222,6 @@ fn hex(bytes: &[u8]) -> String {
 
 /// Live MDR session over the WinSock control channel.
 struct LiveSession {
-    device_name: String,
     link: MdrLink,
     frames: std::sync::mpsc::Receiver<MdrFrame>,
     sm: StateMachine,
@@ -255,7 +254,6 @@ impl LiveSession {
         });
 
         Ok(Self {
-            device_name: device.name.clone(),
             link,
             frames,
             sm,

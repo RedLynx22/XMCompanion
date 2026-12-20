@@ -836,7 +836,7 @@ mod tests {
     #[test]
     fn v1_anc_write_echoes_the_reported_descriptors() {
         // Frames captured from a WH-1000XM3: descriptors are reply bytes 3 and 5.
-        let xm3_ambient = [0x69u8, 0x02, 0x01, 0x02, 0x00, 0x01, 0x00, 05];
+        let xm3_ambient = [0x69u8, 0x02, 0x01, 0x02, 0x00, 0x01, 0x00, 0x05];
         assert_eq!(
             parse_anc_descriptor(&xm3_ambient),
             Some(AncDescriptor {

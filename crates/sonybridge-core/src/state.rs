@@ -706,7 +706,7 @@ mod tests {
         // A touch reply for a foreign slot must not change the panel state.
         sm.handle_incoming_frame(&MdrFrame::new(2, vec![0xD7, 0xD1, 0x02, 0x01]))
             .unwrap();
-        assert_eq!(sm.state.settings.touch_sensor_enabled, false);
+        assert!(!sm.state.settings.touch_sensor_enabled);
 
         sm.state.reset_for_reconnect();
         assert_eq!(sm.state.touch_slot, None);
