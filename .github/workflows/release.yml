@@ -19,11 +19,33 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Full history + tags so git-cliff can walk the whole changelog range.
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
+
+      - name: Install git-cliff
+        uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff
+
+      - name: Generate changelog section with git-cliff
+        shell: pwsh
+        run: |
+          # --latest renders only the section for the tag that triggered this run.
+          git-cliff --latest -o section_raw.md
+          $raw = Get-Content section_raw.md -Raw
+          # Drop the leading "# Changelog" header; keep from the first version heading.
+          $i = $raw.IndexOf("## [")
+          if ($i -lt 0) { $i = 0 }
+          $section = $raw.Substring($i)
+          Set-Content -Path release_body.md -Value $section -NoNewline -Encoding utf8
+          Write-Host "---- release body ----"
+          Write-Host $section
 
       - name: Build release binaries
         run: cargo build --workspace --release
@@ -34,10 +56,29 @@ jobs:
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
           .\scripts\package-release.ps1 -Version $version -SkipBuild
 
+      - name: Update CHANGELOG.md and commit to main
+        shell: pwsh
+        run: |
+          # Prepend the new section right after the changelog intro, before the
+          # first existing version heading, preserving the curated history.
+          $section = Get-Content release_body.md -Raw
+          $cl = Get-Content CHANGELOG.md -Raw
+          $j = $cl.IndexOf("## [")
+          if ($j -lt 0) { $j = $cl.Length }
+          $updated = $cl.Substring(0, $j) + $section + "`n" + $cl.Substring($j)
+          Set-Content -Path CHANGELOG.md -Value $updated -NoNewline -Encoding utf8
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs(changelog): update for $env:GITHUB_REF_NAME"
+          # The tag sits on main's tip, so pushing HEAD to main fast-forwards it.
+          git push origin HEAD:main
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/SonyBridge-Setup.exe
             dist/*.zip
-          generate_release_notes: true
+          body_path: release_body.md
