@@ -211,10 +211,10 @@ Compress-Archive -Path "$StageDir\*" -DestinationPath $ZipPath -CompressionLevel
 Copy-Item -Path $ZipPath -Destination $PortableZipPath -Force
 Copy-Item -Path $ZipPath -Destination $LegacyZipPath -Force
 
-# Also copy zips to root dist/ for convenience
-Copy-Item -Path $ZipPath -Destination (Join-Path $DistRoot "$PackageName.zip") -Force
+# Copy the single portable archive to root dist/ (the release uploads dist/*.zip).
+# The windows-x64 and legacy SonyBridge aliases are no longer published to avoid
+# shipping the same binary three times under different names.
 Copy-Item -Path $PortableZipPath -Destination (Join-Path $DistRoot "$PortableName.zip") -Force
-Copy-Item -Path $ZipPath -Destination (Join-Path $DistRoot "$LegacyPackageName.zip") -Force
 
 # Cleanup staging directory
 Remove-Item -Path (Join-Path $DistRoot "staging") -Recurse -Force
