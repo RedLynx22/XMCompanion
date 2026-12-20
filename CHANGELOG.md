@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **SonyBridge** are documented in this file.
+All notable changes to **XMCompanion** are documented in this file.
 
 ## [0.4.0] - 2026-12-20
 
