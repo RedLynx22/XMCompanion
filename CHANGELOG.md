@@ -2,6 +2,83 @@
 
 All notable changes to **SonyBridge** are documented in this file.
 
+## [0.4.0] - 2026-12-20
+
+
+### Added
+
+- **tooling**: Align with project-template multi-agent parallel architecture, skill scoping, and tiered verify-gate
+
+- **app**: Add built-in Guided Headphone Pairing Assistant with native Windows pairing wizard triggers and live discovery
+
+- **installer**: Integrate Guided Headphone Pairing Assistant directly into setup wizard completion screen
+
+- **branding**: Adapt repository narrative, UI, setup wizard, and packaging to XMCompanion
+
+- **windows**: WinSock RFCOMM transport and MDR session with ACK watchdog
+
+- **windows**: A2DP audio routing, minimized autostart and diagnostic probe
+
+- **cli**: Live diagnostic tooling (probe, status, set, raw, monitor)
+
+- **app**: Dashboard over the live MDR session, dynamic tray and real profiles
+
+
+### Documentation
+
+- Condense learnings into lessons-learned, AGENTS.md operating rules, QA matrix, and milestone retrospective
+
+- Enrich README features with pairing assistant and dynamic tray telemetry for discoverability
+
+
+### Fixed
+
+- **gate**: Use plain npm test for universal Node test runner
+
+- **app**: Ensure window is displayed on startup, add setup fallback, and isolate dist/v<Version> release folders
+
+- Resolve setup wizard mojibake, add live BLE vs Classic Bluetooth diagnostics, and eliminate false connected state
+
+- **qa**: Align run-qa actuator with ui-qa-cli subcommands and config schema
+
+- **qa**: Update target_github_repo to xmcompanion and synchronize GhostQA runner
+
+- **core**: MDR v1 protocol fixes verified against a real WH-1000XM3
+
+- **core**: Dead code, unused dependency and missing assertions
+
+- **audio**: Honest A2DP enforcement aimed at the headset
+
+- **app**: Reconnect races, connected device and MAC for A2DP
+
+- **cli**: Battery decoding unified with the core parser
+
+- **core**: Discover the touch panel slot via GS instead of hardcoding D1
+
+- **workspace**: Clippy lints that failed CI with -D warnings
+
+- **packaging**: Remove invalid 'checked' flag from the Inno Setup [Run] section
+
+
+### Other
+
+- Automate releases with a git-cliff generated changelog
+
+- Add manual dispatch trigger to the release workflow
+
+
+### Styling
+
+- Apply rustfmt formatting across the workspace
+
+
+### Testing
+
+- **core**: Tests that kill the mutator's survivors (55% -> 98.7%)
+
+
+
+
 ## [0.3.0] - 2026-11-02
 
 ### Added & Rebranded (Milestone M12 & Rebranding: XMCompanion)
