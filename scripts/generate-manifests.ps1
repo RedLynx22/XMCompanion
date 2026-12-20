@@ -64,13 +64,13 @@ Write-Host "SHA256:  $Hash" -ForegroundColor Green
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
-# 1. Output WinGet Multi-File 1.9.0 Manifests (packaging/winget/manifests/d/DooperDrew/XMCompanion/<Version>/)
-$WingetDir = Join-Path $RepoRoot "packaging\winget\manifests\d\DooperDrew\XMCompanion\$Version"
+# 1. Output WinGet Multi-File 1.9.0 Manifests (packaging/winget/manifests/r/RedLynx22/XMCompanion/<Version>/)
+$WingetDir = Join-Path $RepoRoot "packaging\winget\manifests\r\RedLynx22\XMCompanion\$Version"
 New-Item -ItemType Directory -Path $WingetDir -Force | Out-Null
 
 $VersionYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
-PackageIdentifier: DooperDrew.XMCompanion
+PackageIdentifier: RedLynx22.XMCompanion
 PackageVersion: $Version
 DefaultLocale: en-US
 ManifestType: version
@@ -79,7 +79,7 @@ ManifestVersion: 1.9.0
 
 $InstallerYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
-PackageIdentifier: DooperDrew.XMCompanion
+PackageIdentifier: RedLynx22.XMCompanion
 PackageVersion: $Version
 InstallerType: zip
 NestedInstallerType: portable
@@ -90,7 +90,7 @@ NestedInstallerFiles:
     PortableCommandAlias: xmcompanion-cli
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
+    InstallerUrl: https://github.com/RedLynx22/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
     InstallerSha256: $Hash
     UpgradeBehavior: install
 ManifestType: installer
@@ -99,18 +99,18 @@ ManifestVersion: 1.9.0
 
 $LocaleYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
-PackageIdentifier: DooperDrew.XMCompanion
+PackageIdentifier: RedLynx22.XMCompanion
 PackageVersion: $Version
 PackageLocale: en-US
-Publisher: DooperDrew
-PublisherUrl: https://github.com/DooperDrew
-PublisherSupportUrl: https://github.com/DooperDrew/xmcompanion/issues
-Author: DooperDrew
+Publisher: RedLynx22
+PublisherUrl: https://github.com/RedLynx22
+PublisherSupportUrl: https://github.com/RedLynx22/xmcompanion/issues
+Author: RedLynx22
 PackageName: XMCompanion
-PackageUrl: https://github.com/DooperDrew/xmcompanion
+PackageUrl: https://github.com/RedLynx22/xmcompanion
 License: MIT
-LicenseUrl: https://github.com/DooperDrew/xmcompanion/blob/main/LICENSE
-Copyright: Copyright (c) 2026 DooperDrew
+LicenseUrl: https://github.com/RedLynx22/xmcompanion/blob/main/LICENSE
+Copyright: Copyright (c) 2026 XMCompanion Contributors
 ShortDescription: Native Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 Bluetooth headphones.
 Description: |
   XMCompanion is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
@@ -130,26 +130,26 @@ Tags:
   - audio
   - rust
   - windows11
-ReleaseNotesUrl: https://github.com/DooperDrew/xmcompanion/releases/tag/v$Version
+ReleaseNotesUrl: https://github.com/RedLynx22/xmcompanion/releases/tag/v$Version
 ManifestType: defaultLocale
 ManifestVersion: 1.9.0
 "@
 
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.yaml"), $VersionYaml, $Utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.installer.yaml"), $InstallerYaml, $Utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $WingetDir "DooperDrew.XMCompanion.locale.en-US.yaml"), $LocaleYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "RedLynx22.XMCompanion.yaml"), $VersionYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "RedLynx22.XMCompanion.installer.yaml"), $InstallerYaml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WingetDir "RedLynx22.XMCompanion.locale.en-US.yaml"), $LocaleYaml, $Utf8NoBom)
 Write-Host "  -> WinGet 1.9.0 manifests written to: $WingetDir" -ForegroundColor Green
 
-# Also keep singleton convenience manifest at packaging/winget/DooperDrew.XMCompanion.yaml
-$SingletonPath = Join-Path $RepoRoot "packaging\winget\DooperDrew.XMCompanion.yaml"
+# Also keep singleton convenience manifest at packaging/winget/RedLynx22.XMCompanion.yaml
+$SingletonPath = Join-Path $RepoRoot "packaging\winget\RedLynx22.XMCompanion.yaml"
 $SingletonYaml = @"
 # yaml-language-server: `$schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
-PackageIdentifier: DooperDrew.XMCompanion
+PackageIdentifier: RedLynx22.XMCompanion
 PackageVersion: $Version
 PackageLocale: en-US
-Publisher: DooperDrew
+Publisher: RedLynx22
 PackageName: XMCompanion
-PackageUrl: https://github.com/DooperDrew/xmcompanion
+PackageUrl: https://github.com/RedLynx22/xmcompanion
 License: MIT
 ShortDescription: Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 headphones (Battery, ANC, 5-Band EQ, Clear Bass, A2DP routing).
 ManifestType: singleton
@@ -163,7 +163,7 @@ Installers:
         PortableCommandAlias: xmcompanion
       - RelativeFilePath: XMCompanion-cli.exe
         PortableCommandAlias: xmcompanion-cli
-    InstallerUrl: https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
+    InstallerUrl: https://github.com/RedLynx22/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip
     InstallerSha256: $Hash
 "@
 [System.IO.File]::WriteAllText($SingletonPath, $SingletonYaml, $Utf8NoBom)
@@ -176,11 +176,11 @@ $ScoopJson = @"
 {
     "version": "$Version",
     "description": "Lightweight Windows 10/11 system tray companion for Sony Bluetooth headphones (WH-1000XM3/XM4/XM5): real-time battery, ANC/Ambient Sound, 5-band Equalizer & Clear Bass, and smart A2DP audio routing.",
-    "homepage": "https://github.com/DooperDrew/xmcompanion",
+    "homepage": "https://github.com/RedLynx22/xmcompanion",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip",
+            "url": "https://github.com/RedLynx22/xmcompanion/releases/download/v$Version/XMCompanion-v$Version-portable.zip",
             "hash": "$HashLower"
         }
     },
@@ -189,7 +189,10 @@ $ScoopJson = @"
             "XMCompanion.exe",
             "xmcompanion"
         ],
-        "XMCompanion-cli.exe"
+        [
+            "XMCompanion-cli.exe",
+            "xmcompanion-cli"
+        ]
     ],
     "shortcuts": [
         [
@@ -201,7 +204,7 @@ $ScoopJson = @"
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/DooperDrew/xmcompanion/releases/download/v`$version/XMCompanion-v`$version-portable.zip"
+                "url": "https://github.com/RedLynx22/xmcompanion/releases/download/v`$version/XMCompanion-v`$version-portable.zip"
             }
         }
     }

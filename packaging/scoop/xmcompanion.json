@@ -1,0 +1,36 @@
+{
+    "version": "0.4.0",
+    "description": "Lightweight Windows 10/11 system tray companion for Sony Bluetooth headphones (WH-1000XM3/XM4/XM5): real-time battery, ANC/Ambient Sound, 5-band Equalizer & Clear Bass, and smart A2DP audio routing.",
+    "homepage": "https://github.com/RedLynx22/xmcompanion",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip",
+            "hash": "fe399ec99c52feb511cbc64df0155b8fb6cbb5ce1a13d9024af4089e693ecc21"
+        }
+    },
+    "bin": [
+        [
+            "XMCompanion.exe",
+            "xmcompanion"
+        ],
+        [
+            "XMCompanion-cli.exe",
+            "xmcompanion-cli"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "XMCompanion.exe",
+            "XMCompanion"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/RedLynx22/xmcompanion/releases/download/v$version/XMCompanion-v$version-portable.zip"
+            }
+        }
+    }
+}

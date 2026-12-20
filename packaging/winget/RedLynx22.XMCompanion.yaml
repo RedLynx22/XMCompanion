@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+PackageIdentifier: RedLynx22.XMCompanion
+PackageVersion: 0.4.0
+PackageLocale: en-US
+Publisher: RedLynx22
+PackageName: XMCompanion
+PackageUrl: https://github.com/RedLynx22/xmcompanion
+License: MIT
+ShortDescription: Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 headphones (Battery, ANC, 5-Band EQ, Clear Bass, A2DP routing).
+ManifestType: singleton
+ManifestVersion: 1.6.0
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: XMCompanion.exe
+        PortableCommandAlias: xmcompanion
+      - RelativeFilePath: XMCompanion-cli.exe
+        PortableCommandAlias: xmcompanion-cli
+    InstallerUrl: https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip
+    InstallerSha256: FE399EC99C52FEB511CBC64DF0155B8FB6CBB5CE1A13D9024AF4089E693ECC21

@@ -1,19 +1,19 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
-PackageIdentifier: DooperDrew.SonyBridge
-PackageVersion: 0.2.1
+PackageIdentifier: RedLynx22.XMCompanion
+PackageVersion: 0.4.0
 PackageLocale: en-US
-Publisher: DooperDrew
-PublisherUrl: https://github.com/DooperDrew
-PublisherSupportUrl: https://github.com/DooperDrew/sonybridge/issues
-Author: DooperDrew
-PackageName: SonyBridge
-PackageUrl: https://github.com/DooperDrew/sonybridge
+Publisher: RedLynx22
+PublisherUrl: https://github.com/RedLynx22
+PublisherSupportUrl: https://github.com/RedLynx22/xmcompanion/issues
+Author: RedLynx22
+PackageName: XMCompanion
+PackageUrl: https://github.com/RedLynx22/xmcompanion
 License: MIT
-LicenseUrl: https://github.com/DooperDrew/sonybridge/blob/main/LICENSE
-Copyright: Copyright (c) 2026 DooperDrew
+LicenseUrl: https://github.com/RedLynx22/xmcompanion/blob/main/LICENSE
+Copyright: Copyright (c) 2026 XMCompanion Contributors
 ShortDescription: Native Windows 10/11 system tray companion for Sony WH-1000XM3/XM4/XM5 Bluetooth headphones.
 Description: |
-  SonyBridge is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
+  XMCompanion is a lightweight, native Windows 10/11 x64 system tray companion for Sony Bluetooth headphones
   (WH-1000XM3, WH-1000XM4, WH-1000XM5, and WF series). Features real-time battery monitoring, Active Noise Canceling (ANC)
   and 20-step Ambient Sound control, 5-band hardware Equalizer and Clear Bass tuning, 1-click Sound Profiles,
   and smart Windows Core Audio Stereo (A2DP) routing with 0% idle CPU.
@@ -30,6 +30,6 @@ Tags:
   - audio
   - rust
   - windows11
-ReleaseNotesUrl: https://github.com/DooperDrew/sonybridge/releases/tag/v0.2.1
+ReleaseNotesUrl: https://github.com/RedLynx22/xmcompanion/releases/tag/v0.4.0
 ManifestType: defaultLocale
 ManifestVersion: 1.9.0

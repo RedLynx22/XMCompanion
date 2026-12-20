@@ -5,8 +5,8 @@
 
 **A lightweight, native Windows 10/11 system tray companion that brings the full power of the *Sony | Headphones Connect* app to the PC desktop for the WH-1000XM3, WH-1000XM4, WH-1000XM5, and WF series.**
 
-[![Latest Release](https://img.shields.io/github/v/release/DooperDrew/xmcompanion?logo=github&label=release%20v0.3.0)](https://github.com/DooperDrew/xmcompanion/releases/latest)
-[![CI](https://github.com/DooperDrew/xmcompanion/actions/workflows/ci.yml/badge.svg)](https://github.com/DooperDrew/xmcompanion/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/RedLynx22/xmcompanion?logo=github&label=release%20v0.4.0)](https://github.com/RedLynx22/xmcompanion/releases/latest)
+[![CI](https://github.com/RedLynx22/xmcompanion/actions/workflows/ci.yml/badge.svg)](https://github.com/RedLynx22/xmcompanion/actions/workflows/ci.yml)
 [![Rust Stable](https://img.shields.io/badge/rust-stable-brightgreen.svg)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 10/11 x64](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-informational.svg)](https://microsoft.com/windows)
@@ -66,20 +66,20 @@ XMCompanion requires **no administrator privileges** and provides four flexible 
 Install directly using the official Windows Package Manager:
 ```powershell
 # Install latest release from WinGet community repository:
-winget install DooperDrew.SonyBridge
+winget install RedLynx22.XMCompanion
 
 # Or install directly from the local repository manifest:
-winget install --manifest packaging/winget/manifests/d/DooperDrew/SonyBridge/0.3.0/
+winget install --manifest packaging/winget/manifests/r/RedLynx22/XMCompanion/0.4.0/
 ```
 
 ### Option 2: Scoop Package Manager
-Install via Scoop for automatic `PATH` management (`sonybridge` and `sonybridge-cli` shims) and easy updates:
+Install via Scoop for automatic `PATH` management (`xmcompanion` and `xmcompanion-cli` shims) and easy updates:
 ```powershell
-scoop install https://raw.githubusercontent.com/DooperDrew/xmcompanion/main/packaging/scoop/sonybridge.json
+scoop install https://raw.githubusercontent.com/RedLynx22/xmcompanion/main/packaging/scoop/xmcompanion.json
 ```
 
 ### Option 3: Guided Windows Setup Wizard (Zero-Elevation GUI)
-1. Download the standalone installer ([**`XMCompanion-Setup.exe`**](https://github.com/DooperDrew/xmcompanion/releases/download/v0.3.0/XMCompanion-Setup.exe)) or portable bundle ([**`XMCompanion-v0.3.0-windows-x64.zip`**](https://github.com/DooperDrew/xmcompanion/releases/download/v0.3.0/XMCompanion-v0.3.0-windows-x64.zip)) from [GitHub Releases](https://github.com/DooperDrew/xmcompanion/releases/latest).
+1. Download the standalone installer ([**`XMCompanion-Setup.exe`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-Setup.exe)) or portable bundle ([**`XMCompanion-v0.4.0-portable.zip`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip)) from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
 2. Run **`XMCompanion-Setup.exe`** (or extract the ZIP and double-click `setup.cmd` / `setup-wizard.ps1`).
 3. The progressive setup wizard lets you:
    - Choose your installation directory (defaults to `%LOCALAPPDATA%\Programs\XMCompanion`).
@@ -101,7 +101,7 @@ scoop install https://raw.githubusercontent.com/DooperDrew/xmcompanion/main/pack
 ```
 
 ### Option 4: Portable ZIP (No Installation Required)
-1. Download and extract [`XMCompanion-v0.3.0-portable.zip`](https://github.com/DooperDrew/xmcompanion/releases/download/v0.3.0/XMCompanion-v0.3.0-portable.zip) (or [`XMCompanion-v0.3.0-windows-x64.zip`](https://github.com/DooperDrew/xmcompanion/releases/download/v0.3.0/XMCompanion-v0.3.0-windows-x64.zip)).
+1. Download and extract [`XMCompanion-v0.4.0-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.4.0/XMCompanion-v0.4.0-portable.zip).
 2. Double-click **`XMCompanion.exe`** (or run `.\XMCompanion.exe probe` for headless diagnostics).
 3. The headphone tray icon appears immediately in the Windows notification area. Zero registry keys touched—runs cleanly from any local folder or USB drive.
 
@@ -109,7 +109,7 @@ scoop install https://raw.githubusercontent.com/DooperDrew/xmcompanion/main/pack
 
 ## 🏗️ Architecture Overview
 
-SonyBridge is structured as a modular 4-crate Rust Cargo workspace separating pure protocol logic from Windows OS integration and UI:
+XMCompanion is structured as a modular 4-crate Rust Cargo workspace separating pure protocol logic from Windows OS integration and UI:
 
 ```mermaid
 flowchart LR
