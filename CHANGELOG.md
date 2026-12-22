@@ -2,17 +2,25 @@
 
 All notable changes to **XMCompanion** are documented in this file.
 
-## [Unreleased]
+## [0.5.1] - 2026-12-22
+
+XMCompanion 0.5.1 brings **Noise-Canceling Optimization** to the PC, along with a cleaner device header and more complete device details.
 
 ### Added
 
-- **core**: Read-only MDR connect-phase discovery queries — support-function list (`0x06`/`0x07`), device info model + firmware (`0x04`/`0x05`), upscaling-effect indicator (`0x14`/`0x15`) and A2DP audio codec (`0x18`/`0x19`). Verified live on WH-1000XM3 fw 4.5.2.
-- **core**: NC optimizer calibration control — status query (`0x82`/`0x83`), SET start/cancel (`0x84`) and progress notification (`0x85`). Start or cancel the ANC personal/barometric optimization and track its state (idle / in-progress / optimizing / end). Verified live on WH-1000XM3 fw 4.5.2.
-- **ui**: Device firmware shown in an inline header badge beside the device name; DSEE upscaling family/status as a tooltip on the DSEE chip; en/it strings.
-- **ui**: NC optimizer start/cancel control in the Noise Canceling card — a calibration button plus a status/guidance message driven by the reported optimizer state; en/it strings.
-- **cli**: `status` now prints identity, upscaling effect, MDR codec, NC optimizer state and the `0x07` support-function list.
-- **cli**: `optimizer start` / `optimizer cancel` to trigger the NC optimizer calibration and watch its progress notifications.
-- **docs**: ADR 0002 — the firmware-update family (UPDT `0x34`–`0x37`) is deliberately not implemented (bricking risk); firmware version stays read-only via device info.
+- **Noise-Canceling Optimization — run it from your PC**: calibrate your Sony headphones' personal noise cancelling without touching your phone. Press **Run calibration**, follow the on-screen guidance and watch the progress live; you can cancel at any time. Verified on the WH-1000XM3.
+- **Firmware version at a glance**: the firmware version now appears as a badge right next to your device's name in the header.
+- **More complete device details**: on connect, XMCompanion also reads your headphones' audio codec and DSEE upscaling status, so the dashboard paints a fuller picture of your device.
+- **For power users (command line)**: `xmcompanion-cli optimizer start` / `optimizer cancel` run the calibration from a terminal, and `xmcompanion-cli status` now reports device identity, audio codec and noise-canceling optimizer state.
+
+### Changed
+
+- Cleaner device header — the firmware moved out of the details card into its own badge.
+- More reliable discovery and connection when your headphones wake up or reconnect.
+
+### Good to know
+
+- Firmware **updating** is deliberately not included: XMCompanion only reads the firmware version, so there is no risk of bricking your headphones.
 
 ## [0.5.0] - 2026-12-20
 
