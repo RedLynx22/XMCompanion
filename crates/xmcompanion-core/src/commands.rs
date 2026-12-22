@@ -966,4 +966,146 @@ mod tests {
         // too short to carry the descriptor byte
         assert_eq!(parse_touch_descriptor(&[0xD7, 0xD1]), None);
     }
+
+    // ------------------------------------------------------------------
+    // Mutant-guard tests: each one kills a surviving mutant found by the
+    // mutator (.metrics/mutate/). They pin the exact behavior the mutant
+    // would break, so a regression in the clamp bounds, the error opcodes
+    // or the GS-capability length checks fails the suite.
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn build_anc_set_clamps_ambient_level_lower_bound() {
+        // Mutant guard (commands.rs:202, clamp(1,20) '1'->'0'): level 0 must
+        // clamp up to 1, not stay 0 on the wire.
+        assert_eq!(
+            build_anc_set(&AncMode::AmbientSound {
+                level: 0,
+                focus_on_voice: false
+            }),
+            vec![0x08, 0x01, 0x02, 0x01, 0x00]
+        );
+    }
+
+    #[test]
+    fn build_v1_ncasm_set_clamps_ambient_level_lower_bound() {
+        // Mutant guard (commands.rs:265, same clamp on the v1 path): the level
+        // byte is the last one; default descriptor is nc=0x02, asm=0x01.
+        assert_eq!(
+            build_v1_ncasm_set_with(
+                &AncMode::AmbientSound {
+                    level: 0,
+                    focus_on_voice: false
+                },
+                None
+            ),
+            vec![0x68, 0x02, 0x11, 0x02, 0x00, 0x01, 0x00, 0x01]
+        );
+    }
+
+    #[test]
+    fn parse_anc_response_clamps_canonical_ambient_level_lower_bound() {
+        // Mutant guard (commands.rs:322, clamp(1,20) '1'->'0'): a canonical
+        // ambient reply with level byte 0x00 must report level 1, not 0.
+        assert_eq!(
+            parse_anc_response(&[0x08, 0x01, 0x02, 0x00, 0x00]).unwrap(),
+            AncMode::AmbientSound {
+                level: 1,
+                focus_on_voice: false
+            }
+        );
+    }
+
+    #[test]
+    fn parse_anc_response_v1_payload_too_short_reports_opcode() {
+        // Mutant guard (commands.rs:336, payload[0]->payload[1]): the error must
+        // carry the opcode (payload[0]), not the sub-opcode byte (payload[1]).
+        let err = parse_anc_response(&[0x67, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+            .expect_err("v1 reply with a foreign sub-opcode must be rejected");
+        match err {
+            CommandError::PayloadTooShort(op, len) => {
+                assert_eq!(op, 0x67, "error opcode must be payload[0] (V1_NCASM_RET)");
+                assert_eq!(len, 8);
+            }
+            other => panic!("expected PayloadTooShort, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_battery_response_v1_payload_too_short_reports_opcode() {
+        // Mutant guard (commands.rs:180, payload[0]->payload[1]): the error must
+        // carry the opcode (payload[0]), not the sub-opcode byte (payload[1]).
+        let err = parse_battery_response(&[0x11, 0x01, 50, 0x00])
+            .expect_err("v1 battery reply with a foreign sub-opcode must be rejected");
+        match err {
+            CommandError::PayloadTooShort(op, len) => {
+                assert_eq!(op, 0x11, "error opcode must be payload[0] (V1_BATTERY_RET)");
+                assert_eq!(len, 4);
+            }
+            other => panic!("expected PayloadTooShort, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn battery_responses_are_marked_reported() {
+        // Mutant guard (commands.rs:185 v1 path and the canonical path): every
+        // battery response must set reported = true; the 'true'->'false' mutant
+        // would silently drop the flag.
+        assert!(
+            parse_battery_response(&[0x02, 0x01, 72, 0x01])
+                .unwrap()
+                .reported
+        );
+        assert!(
+            parse_battery_response(&[0x11, 0x00, 100, 0x00])
+                .unwrap()
+                .reported
+        );
+        assert!(
+            parse_battery_response(&[0x13, 0x00, 45, 0x01])
+                .unwrap()
+                .reported
+        );
+    }
+
+    #[test]
+    fn parse_v1_gs_capability_rejects_short_payload_with_valid_opcode() {
+        // Mutant guard (commands.rs:568, '||'->'&&'): a payload shorter than 5 bytes
+        // but carrying the correct opcode must return None; the '&&' mutant would
+        // proceed and panic reading payload[3].
+        assert_eq!(parse_v1_gs_capability(&[0xD1, 0x01, 0x02]), None);
+    }
+
+    #[test]
+    fn parse_v1_gs_capability_rejects_truncated_name() {
+        // Mutant guard (commands.rs:573, '+'->'-'): name_len=2 but only 6 bytes must
+        // return None; the '-' mutant lowers the length threshold and proceeds to
+        // panic reading the descriptor-length byte.
+        assert_eq!(
+            parse_v1_gs_capability(&[0xD1, 0xD2, 0x02, 0x02, b'A', b'B']),
+            None
+        );
+    }
+
+    #[test]
+    fn parse_v1_gs_capability_reads_setting_type_after_description() {
+        // Mutant guard (commands.rs:578, '+'->'-'): with desc_len=1 the setting-type
+        // index must be 4 + name_len + 1 + desc_len; a '-' mutant would read a
+        // description byte instead of the setting type.
+        assert_eq!(
+            parse_v1_gs_capability(&[0xD1, 0xD2, 0x02, 0x02, b'A', b'B', 0x01, b'X', 0x05]),
+            Some((0xD2, "AB".to_string(), 0x05))
+        );
+    }
+
+    #[test]
+    fn parse_v1_gs_capability_rejects_payload_ending_at_setting_type_index() {
+        // Mutant guard (commands.rs:579, '<='->'<'): a payload whose length equals
+        // setting_type_idx must return None; the '<' mutant would proceed and panic
+        // reading payload[setting_type_idx].
+        assert_eq!(
+            parse_v1_gs_capability(&[0xD1, 0xD2, 0x02, 0x02, b'A', b'B', 0x01, b'X']),
+            None
+        );
+    }
 }

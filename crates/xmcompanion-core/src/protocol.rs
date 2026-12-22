@@ -406,4 +406,16 @@ mod tests {
             Err(FrameError::MalformedPayload(_))
         ));
     }
+
+    #[test]
+    fn decode_wire_rejects_wrong_start_byte() {
+        // Covers the InvalidStartByte branch (protocol.rs:214). decode() only
+        // routes valid 0x3E frames here, and the CLI monitor / link watcher always
+        // push the start marker before calling decode_wire, so the branch is dead
+        // in production; decode_wire is pub, though, and a malformed packet with a
+        // foreign start byte must be rejected cleanly instead of parsed as data.
+        let packet = [0x0Cu8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        let err = MdrFrame::decode_wire(&packet).expect_err("wrong start byte must be rejected");
+        assert!(matches!(err, FrameError::InvalidStartByte(0x0C)));
+    }
 }
