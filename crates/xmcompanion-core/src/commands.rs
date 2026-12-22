@@ -72,6 +72,32 @@ pub mod opcodes {
     pub const GS_SLOT_1: u8 = 0xD1;
     pub const GS_SLOT_2: u8 = 0xD2;
     pub const GS_SLOT_3: u8 = 0xD3;
+
+    // Connect-phase discovery (MDR v1). `CONNECT_GET_SUPPORT_FUNCTION` makes the
+    // headset answer with the list of FunctionTypes it implements — the same
+    // auto-discovery the Sony app uses. Verified live on WH-1000XM3 fw 4.5.2.
+    pub const V1_CONNECT_SUPPORT_GET: u8 = 0x06;
+    pub const V1_CONNECT_SUPPORT_RET: u8 = 0x07;
+    pub const V1_DEVICE_INFO_GET: u8 = 0x04;
+    pub const V1_DEVICE_INFO_RET: u8 = 0x05;
+    /// `DeviceInfoInquiredType` — second byte of a device-info query.
+    pub const DEVICE_INFO_MODEL_NAME: u8 = 0x01;
+    pub const DEVICE_INFO_FW_VERSION: u8 = 0x02;
+
+    // COMMON upscaling-effect indicator (MDR v1): which DSEE family the headset
+    // implements and whether it is currently processing. Verified live on XM3.
+    pub const V1_UPSCALING_EFFECT_GET: u8 = 0x14;
+    pub const V1_UPSCALING_EFFECT_RET: u8 = 0x15;
+
+    // COMMON audio-codec indicator (MDR v1): the codec currently negotiated over
+    // A2DP, read straight from the headset (works without the AltA2DP driver).
+    pub const V1_AUDIO_CODEC_GET: u8 = 0x18;
+    pub const V1_AUDIO_CODEC_RET: u8 = 0x19;
+
+    // NOTE: the firmware-update family (UPDT 0x34-0x37) is deliberately NOT
+    // implemented. Sending 0x36/0x37 can initiate a firmware transfer and brick
+    // the headset. See docs/decisions/0002-no-firmware-update.md. The firmware
+    // version is already read-only via the device-info query (0x04/0x05).
 }
 
 /// Equalizer preset names and their MDR v1 wire codes, in the order the
@@ -658,6 +684,82 @@ pub fn build_v1_power_off() -> Vec<u8> {
     vec![opcodes::V1_POWER_OFF, 0x00, 0x01]
 }
 
+/// Build the MDR v1 support-function query (`0x06, 0x00`). The headset answers
+/// with the list of `FunctionType` bytecodes it implements — one-shot
+/// auto-discovery of every feature the device exposes.
+pub fn build_v1_support_function_query() -> Vec<u8> {
+    vec![opcodes::V1_CONNECT_SUPPORT_GET, 0x00]
+}
+
+/// Build an MDR v1 device-info query (`0x04, inquired`). `inquired` is a
+/// `DeviceInfoInquiredType`: `0x01` model name, `0x02` firmware version.
+pub fn build_v1_device_info_query(inquired: u8) -> Vec<u8> {
+    vec![opcodes::V1_DEVICE_INFO_GET, inquired]
+}
+
+/// Build the MDR v1 upscaling-effect query (`0x14, 0x00`).
+pub fn build_v1_upscaling_effect_query() -> Vec<u8> {
+    vec![opcodes::V1_UPSCALING_EFFECT_GET, 0x00]
+}
+
+/// Build the MDR v1 audio-codec query (`0x18, 0x00`).
+pub fn build_v1_audio_codec_query() -> Vec<u8> {
+    vec![opcodes::V1_AUDIO_CODEC_GET, 0x00]
+}
+
+/// Parse an MDR v1 `0x07` support-function reply:
+/// `[0x07][inquired][len][FunctionType…]`. Returns the list of FunctionType
+/// bytecodes the headset implements.
+pub fn parse_support_function_response(payload: &[u8]) -> Option<Vec<u8>> {
+    if payload.len() < 3 || payload[0] != opcodes::V1_CONNECT_SUPPORT_RET {
+        return None;
+    }
+    let len = payload[2] as usize;
+    if payload.len() < 3 + len {
+        return None;
+    }
+    Some(payload[3..3 + len].to_vec())
+}
+
+/// Parse an MDR v1 `0x05` device-info reply: `[0x05][inquired][len][ascii…]`.
+/// Returns `(inquired_type, value)`; the caller maps `0x01` to the model name
+/// and `0x02` to the firmware version.
+pub fn parse_device_info_response(payload: &[u8]) -> Option<(u8, String)> {
+    if payload.len() < 3 || payload[0] != opcodes::V1_DEVICE_INFO_RET {
+        return None;
+    }
+    let inquired = payload[1];
+    let len = payload[2] as usize;
+    if payload.len() < 3 + len {
+        return None;
+    }
+    Some((
+        inquired,
+        String::from_utf8_lossy(&payload[3..3 + len]).into_owned(),
+    ))
+}
+
+/// Parse an MDR v1 `0x15` upscaling-effect reply:
+/// `[0x15][inquired][UpscalingEffectType][UpscalingEffectStatus]`. Returns
+/// `(effect_type, status)`; type 0=DSEE_HX, 1=DSEE, 2=DSEE_HX_AI; status
+/// 0=OFF, 1=VALID (processing), 2=INVALID.
+pub fn parse_upscaling_effect_response(payload: &[u8]) -> Option<(u8, u8)> {
+    if payload.len() < 4 || payload[0] != opcodes::V1_UPSCALING_EFFECT_RET {
+        return None;
+    }
+    Some((payload[2], payload[3]))
+}
+
+/// Parse an MDR v1 `0x19` audio-codec reply: `[0x19][inquired][AudioCodec]`.
+/// Returns the codec bytecode (0=unsettled, 1=SBC, 2=AAC, 16=LDAC, 32=aptX,
+/// 33=aptX HD).
+pub fn parse_audio_codec_response(payload: &[u8]) -> Option<u8> {
+    if payload.len() < 3 || payload[0] != opcodes::V1_AUDIO_CODEC_RET {
+        return None;
+    }
+    Some(payload[2])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1107,5 +1209,88 @@ mod tests {
             parse_v1_gs_capability(&[0xD1, 0xD2, 0x02, 0x02, b'A', b'B', 0x01, b'X']),
             None
         );
+    }
+
+    #[test]
+    fn support_function_query_uses_connect_opcode() {
+        // 0x06 + FIXED_VALUE inquired type, exactly as the Sony app sends it.
+        assert_eq!(build_v1_support_function_query(), vec![0x06, 0x00]);
+    }
+
+    #[test]
+    fn parse_support_function_returns_listed_function_types() {
+        // Real WH-1000XM3 reply shape: [0x07][inquired][len][FunctionTypes…].
+        let payload = [0x07, 0x00, 0x03, 0x11, 0xC1, 0x12];
+        assert_eq!(
+            parse_support_function_response(&payload),
+            Some(vec![0x11, 0xC1, 0x12])
+        );
+    }
+
+    #[test]
+    fn parse_support_function_rejects_wrong_opcode_and_truncation() {
+        // Wrong opcode → None.
+        assert_eq!(parse_support_function_response(&[0x06, 0x00, 0x01, 0x11]), None);
+        // len says 3 but only 1 FunctionType follows → None (no panic).
+        assert_eq!(parse_support_function_response(&[0x07, 0x00, 0x03, 0x11]), None);
+        // Header-only payload → None.
+        assert_eq!(parse_support_function_response(&[0x07, 0x00]), None);
+    }
+
+    #[test]
+    fn device_info_query_carries_inquired_type() {
+        assert_eq!(
+            build_v1_device_info_query(opcodes::DEVICE_INFO_MODEL_NAME),
+            vec![0x04, 0x01]
+        );
+        assert_eq!(
+            build_v1_device_info_query(opcodes::DEVICE_INFO_FW_VERSION),
+            vec![0x04, 0x02]
+        );
+    }
+
+    #[test]
+    fn parse_device_info_reads_model_and_firmware() {
+        // Real WH-1000XM3 replies: model "WH-1000XM3" (len 0x0A), fw "4.5.2" (len 0x05).
+        let model = [0x05, 0x01, 0x0A, b'W', b'H', b'-', b'1', b'0', b'0', b'0', b'X', b'M', b'3'];
+        assert_eq!(
+            parse_device_info_response(&model),
+            Some((0x01, "WH-1000XM3".to_string()))
+        );
+        let fw = [0x05, 0x02, 0x05, b'4', b'.', b'5', b'.', b'2'];
+        assert_eq!(
+            parse_device_info_response(&fw),
+            Some((0x02, "4.5.2".to_string()))
+        );
+    }
+
+    #[test]
+    fn parse_device_info_rejects_wrong_opcode_and_truncation() {
+        assert_eq!(parse_device_info_response(&[0x04, 0x01, 0x00]), None);
+        // len says 5 but fewer bytes follow → None (no panic).
+        assert_eq!(parse_device_info_response(&[0x05, 0x02, 0x05, b'4']), None);
+    }
+
+    #[test]
+    fn upscaling_effect_query_and_parse() {
+        assert_eq!(build_v1_upscaling_effect_query(), vec![0x14, 0x00]);
+        // Real WH-1000XM3 reply: type=DSEE_HX(0), status=INVALID(2).
+        assert_eq!(
+            parse_upscaling_effect_response(&[0x15, 0x00, 0x00, 0x02]),
+            Some((0x00, 0x02))
+        );
+        // Too short / wrong opcode → None.
+        assert_eq!(parse_upscaling_effect_response(&[0x15, 0x00, 0x00]), None);
+        assert_eq!(parse_upscaling_effect_response(&[0x14, 0x00, 0x00, 0x02]), None);
+    }
+
+    #[test]
+    fn audio_codec_query_and_parse() {
+        assert_eq!(build_v1_audio_codec_query(), vec![0x18, 0x00]);
+        // Real WH-1000XM3 reply over A2DP: codec=AAC(2).
+        assert_eq!(parse_audio_codec_response(&[0x19, 0x00, 0x02]), Some(0x02));
+        // Too short / wrong opcode → None.
+        assert_eq!(parse_audio_codec_response(&[0x19, 0x00]), None);
+        assert_eq!(parse_audio_codec_response(&[0x18, 0x00, 0x02]), None);
     }
 }

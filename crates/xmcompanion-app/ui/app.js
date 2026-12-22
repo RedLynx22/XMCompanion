@@ -132,6 +132,13 @@ const I18N = {
     codec_no_driver: "The Windows Bluetooth driver does not expose the audio codec. For codec details and LDAC/aptX support, see the Alternative A2DP Driver:",
     codec_not_connected: "Not connected",
     codec_in_call: "In call",
+    device_model_label: "Model",
+    device_firmware_label: "Firmware",
+    upscaling_type_hx: "DSEE HX",
+    upscaling_type_dsee: "DSEE",
+    upscaling_type_hx_ai: "DSEE HX AI",
+    upscaling_status_active: "processing",
+    upscaling_status_idle: "not processing",
     update_checking: "Checking for updates...",
     update_up_to_date: "Up to date",
     update_available: "New version available:",
@@ -168,6 +175,13 @@ const I18N = {
     codec_no_driver: "Il driver Bluetooth di Windows non espone il codec audio. Per i dettagli del codec e il supporto LDAC/aptX, consulta l'Alternative A2DP Driver:",
     codec_not_connected: "Non connesso",
     codec_in_call: "In chiamata",
+    device_model_label: "Modello",
+    device_firmware_label: "Firmware",
+    upscaling_type_hx: "DSEE HX",
+    upscaling_type_dsee: "DSEE",
+    upscaling_type_hx_ai: "DSEE HX AI",
+    upscaling_status_active: "in elaborazione",
+    upscaling_status_idle: "non in elaborazione",
     update_checking: "Controllo aggiornamenti...",
     update_up_to_date: "Aggiornato",
     update_available: "Nuova versione disponibile:",
@@ -650,6 +664,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (deviceNameEl && state.device_name) deviceNameEl.textContent = state.device_name;
 
+    // Device identity reported by the headset itself (0x05): model name + firmware.
+    const modelChip = document.getElementById("device-model-chip");
+    if (modelChip) modelChip.textContent = state.model_name || "\u2014";
+    const fwChip = document.getElementById("device-firmware-chip");
+    if (fwChip) fwChip.textContent = state.firmware_version || "\u2014";
+
     const anc = tagged(state.anc);
     setUiAncMode(anc.name || "NoiseCanceling", anc.data ? anc.data.level : undefined, anc.data ? anc.data.focus_on_voice : undefined);
 
@@ -679,6 +699,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const on = audio.dsee === true;
       dseeChip.textContent = on ? t("dsee_on") : t("dsee_off");
       dseeChip.classList.toggle("on", on);
+    }
+    // Upscaling-effect indicator (0x15): the DSEE family the headset implements and
+    // whether it is currently processing. Surfaced as a tooltip on the DSEE chip.
+    if (dseeChip && state.upscaling_effect_type !== undefined && state.upscaling_effect_type !== null) {
+      const typeNames = {
+        0: t("upscaling_type_hx"),
+        1: t("upscaling_type_dsee"),
+        2: t("upscaling_type_hx_ai")
+      };
+      const typeName = typeNames[state.upscaling_effect_type] || ("DSEE #" + state.upscaling_effect_type);
+      const statusName = state.upscaling_effect_status === 1
+        ? t("upscaling_status_active")
+        : t("upscaling_status_idle");
+      dseeChip.title = `${typeName} \u00b7 ${statusName}`;
     }
     const btSelect = document.getElementById("bt-quality-select");
     if (btSelect) btSelect.value = audio.stable_connection ? "stable" : "quality";

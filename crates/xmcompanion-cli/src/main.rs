@@ -142,7 +142,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut session = LiveSession::open().await?;
             session.bootstrap()?;
             session.pump(Duration::from_secs(6))?;
+            println!(
+                "Identity:    model={:?} firmware={:?}",
+                session.sm.state.model_name, session.sm.state.firmware_version
+            );
             println!("{}", session.sm.state.battery_line());
+            println!(
+                "Upscaling:   type={:?} status={:?}  mdr_codec={:?}",
+                session.sm.state.upscaling_effect_type,
+                session.sm.state.upscaling_effect_status,
+                session.sm.state.mdr_codec
+            );
+            println!(
+                "Functions:   {} (0x07 support-function list)",
+                session
+                    .sm
+                    .state
+                    .supported_functions
+                    .iter()
+                    .map(|f| format!("{f:#04x}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
             println!("ANC:         {:?}", session.sm.state.anc);
             println!(
                 "EQ:          {:?} bands {:?}",

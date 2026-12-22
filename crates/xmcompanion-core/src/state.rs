@@ -93,6 +93,23 @@ pub struct HeadphoneState {
     /// Setting type of the touch panel (BOOLEAN/LIST), discovered alongside the slot;
     /// set frames echo it.
     pub touch_descriptor: Option<u8>,
+    /// `FunctionType` bytecodes the headset reports it implements (from the
+    /// `0x07` support-function reply). Empty until that query lands; this is the
+    /// one-shot auto-discovery of every feature the device exposes.
+    pub supported_functions: Vec<u8>,
+    /// Model name reported by the headset (`0x05`/`0x01`), e.g. "WH-1000XM3".
+    pub model_name: Option<String>,
+    /// Firmware version reported by the headset (`0x05`/`0x02`), e.g. "4.5.2".
+    pub firmware_version: Option<String>,
+    /// Upscaling-effect type (`0x15` byte 2): 0=DSEE_HX, 1=DSEE, 2=DSEE_HX_AI.
+    pub upscaling_effect_type: Option<u8>,
+    /// Upscaling-effect status (`0x15` byte 3): 0=OFF, 1=VALID, 2=INVALID.
+    pub upscaling_effect_status: Option<u8>,
+    /// Codec negotiated over A2DP as reported by the headset itself (`0x19`
+    /// byte 2): 0=unsettled, 1=SBC, 2=AAC, 16=LDAC, 32=aptX, 33=aptX HD. The
+    /// MDR source; the AltA2DP registry stays the richer one when that driver
+    /// is installed.
+    pub mdr_codec: Option<u8>,
     pub equalizer: EqualizerState,
     pub settings: DeviceSettings,
     pub capabilities: Capabilities,
@@ -111,6 +128,12 @@ impl Default for HeadphoneState {
             anc_descriptor: None,
             touch_slot: None,
             touch_descriptor: None,
+            supported_functions: Vec::new(),
+            model_name: None,
+            firmware_version: None,
+            upscaling_effect_type: None,
+            upscaling_effect_status: None,
+            mdr_codec: None,
             equalizer: EqualizerState::default(),
             settings: DeviceSettings::default(),
             capabilities: Capabilities::default(),
@@ -127,6 +150,12 @@ impl HeadphoneState {
         self.anc_descriptor = None;
         self.touch_slot = None;
         self.touch_descriptor = None;
+        self.supported_functions.clear();
+        self.model_name = None;
+        self.firmware_version = None;
+        self.upscaling_effect_type = None;
+        self.upscaling_effect_status = None;
+        self.mdr_codec = None;
         self.capabilities = Capabilities::default();
     }
 
@@ -325,6 +354,20 @@ impl StateMachine {
         // arrives (see handle_incoming_frame), not here.
         frames.extend(commands::build_v1_gs_capability_queries());
 
+        // Connect-phase discovery (read-only, not capability-tracked): the
+        // support-function list, the model / firmware identity, and the two
+        // COMMON indicators (upscaling effect + the codec the headset itself
+        // negotiated). These never answer with a rejection, so no expect().
+        frames.push(commands::build_v1_support_function_query());
+        frames.push(commands::build_v1_device_info_query(
+            commands::opcodes::DEVICE_INFO_MODEL_NAME,
+        ));
+        frames.push(commands::build_v1_device_info_query(
+            commands::opcodes::DEVICE_INFO_FW_VERSION,
+        ));
+        frames.push(commands::build_v1_upscaling_effect_query());
+        frames.push(commands::build_v1_audio_codec_query());
+
         // Wind reduction is a v2-only command: on MDR v1 hardware it never answers.
         if self.state.protocol == Some(ProtocolVersion::V2) {
             self.state.capabilities.wind_reduction = None;
@@ -433,6 +476,38 @@ impl StateMachine {
                         self.state.settings.touch_sensor_enabled = enabled;
                         self.mark_supported("touch");
                     }
+                }
+            }
+            // Connect-phase discovery replies (read-only indicators).
+            opcodes::V1_CONNECT_SUPPORT_RET => {
+                if let Some(functions) =
+                    commands::parse_support_function_response(&frame.payload)
+                {
+                    self.state.supported_functions = functions;
+                }
+            }
+            opcodes::V1_DEVICE_INFO_RET => {
+                if let Some((inquired, value)) =
+                    commands::parse_device_info_response(&frame.payload)
+                {
+                    match inquired {
+                        opcodes::DEVICE_INFO_MODEL_NAME => self.state.model_name = Some(value),
+                        opcodes::DEVICE_INFO_FW_VERSION => self.state.firmware_version = Some(value),
+                        _ => {}
+                    }
+                }
+            }
+            opcodes::V1_UPSCALING_EFFECT_RET => {
+                if let Some((effect_type, status)) =
+                    commands::parse_upscaling_effect_response(&frame.payload)
+                {
+                    self.state.upscaling_effect_type = Some(effect_type);
+                    self.state.upscaling_effect_status = Some(status);
+                }
+            }
+            opcodes::V1_AUDIO_CODEC_RET => {
+                if let Some(codec) = commands::parse_audio_codec_response(&frame.payload) {
+                    self.state.mdr_codec = Some(codec);
                 }
             }
             opcodes::V1_SYSTEM_RET | opcodes::V1_SYSTEM_NOTIFY => {
@@ -650,10 +725,59 @@ mod tests {
         let frames = sm.build_bootstrap_frames();
         assert_eq!(frames[0], vec![0x00, 0x00]);
         assert_eq!(frames[1], vec![0x10, 0x00]);
-        // handshake + 7 feature queries + speak_to_chat + 3 GS capability probes.
-        assert_eq!(frames.len(), 12);
+        // handshake + 7 feature queries + speak_to_chat + 3 GS capability probes
+        // + 5 connect-phase discovery queries (support function, model name,
+        // firmware version, upscaling effect, audio codec).
+        assert_eq!(frames.len(), 17);
         assert_eq!(sm.state.capabilities.wind_reduction, Some(false));
         assert!(sm.has_pending());
+    }
+
+    #[test]
+    fn discovery_frames_populate_identity_and_indicators() {
+        let mut sm = StateMachine::new();
+        sm.state.model = Some(HeadphoneModel::Wh1000Xm3);
+        sm.state.protocol = Some(ProtocolVersion::V1);
+
+        // Support-function list (0x07).
+        sm.handle_incoming_frame(&MdrFrame::new(1, vec![0x07, 0x00, 0x02, 0x11, 0xC1]))
+            .unwrap();
+        assert_eq!(sm.state.supported_functions, vec![0x11, 0xC1]);
+
+        // Model name (0x05 / 0x01).
+        sm.handle_incoming_frame(&MdrFrame::new(
+            2,
+            vec![0x05, 0x01, 0x03, b'X', b'M', b'3'],
+        ))
+        .unwrap();
+        assert_eq!(sm.state.model_name, Some("XM3".to_string()));
+
+        // Firmware version (0x05 / 0x02).
+        sm.handle_incoming_frame(&MdrFrame::new(
+            3,
+            vec![0x05, 0x02, 0x02, b'4', b'5'],
+        ))
+        .unwrap();
+        assert_eq!(sm.state.firmware_version, Some("45".to_string()));
+
+        // Upscaling effect (0x15): type + status.
+        sm.handle_incoming_frame(&MdrFrame::new(4, vec![0x15, 0x00, 0x00, 0x02]))
+            .unwrap();
+        assert_eq!(sm.state.upscaling_effect_type, Some(0x00));
+        assert_eq!(sm.state.upscaling_effect_status, Some(0x02));
+
+        // Audio codec (0x19): AAC.
+        sm.handle_incoming_frame(&MdrFrame::new(5, vec![0x19, 0x00, 0x02]))
+            .unwrap();
+        assert_eq!(sm.state.mdr_codec, Some(0x02));
+
+        // A reconnect clears the discovery state.
+        sm.state.reset_for_reconnect();
+        assert!(sm.state.supported_functions.is_empty());
+        assert_eq!(sm.state.model_name, None);
+        assert_eq!(sm.state.firmware_version, None);
+        assert_eq!(sm.state.upscaling_effect_type, None);
+        assert_eq!(sm.state.mdr_codec, None);
     }
 
     #[test]
