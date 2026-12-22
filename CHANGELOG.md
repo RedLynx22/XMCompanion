@@ -7,7 +7,7 @@ All notable changes to **XMCompanion** are documented in this file.
 ### Added
 
 - **core**: Read-only MDR connect-phase discovery queries — support-function list (`0x06`/`0x07`), device info model + firmware (`0x04`/`0x05`), upscaling-effect indicator (`0x14`/`0x15`) and A2DP audio codec (`0x18`/`0x19`). Verified live on WH-1000XM3 fw 4.5.2.
-- **ui**: Device identity row (model + firmware) in the telemetry card; DSEE upscaling family/status as a tooltip on the DSEE chip; en/it strings.
+- **ui**: Device firmware shown in an inline header badge beside the device name; DSEE upscaling family/status as a tooltip on the DSEE chip; en/it strings.
 - **cli**: `status` now prints identity, upscaling effect, MDR codec and the `0x07` support-function list.
 - **docs**: ADR 0002 — the firmware-update family (UPDT `0x34`–`0x37`) is deliberately not implemented (bricking risk); firmware version stays read-only via device info.
 

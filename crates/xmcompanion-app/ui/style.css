@@ -114,6 +114,18 @@ main {
   color: var(--text-muted);
 }
 
+.device-firmware-inline {
+  font-size: 0.72rem;
+  color: var(--accent-gold);
+  background: var(--accent-gold-dim);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 600;
+  margin-left: 0.5rem;
+  display: none; /* shown by JS when model + firmware are known */
+}
+
 /* Navigation Tabs */
 .nav-tabs {
   display: flex;

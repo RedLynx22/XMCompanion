@@ -664,11 +664,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (deviceNameEl && state.device_name) deviceNameEl.textContent = state.device_name;
 
-    // Device identity reported by the headset itself (0x05): model name + firmware.
-    const modelChip = document.getElementById("device-model-chip");
-    if (modelChip) modelChip.textContent = state.model_name || "\u2014";
-    const fwChip = document.getElementById("device-firmware-chip");
-    if (fwChip) fwChip.textContent = state.firmware_version || "\u2014";
+    // Inline firmware badge next to the device name in the header.
+    const fwInline = document.getElementById("device-firmware-inline");
+    if (fwInline) {
+      if (state.firmware_version) {
+        fwInline.textContent = `FW ${state.firmware_version}`;
+        fwInline.style.display = "inline";
+      } else {
+        fwInline.style.display = "none";
+      }
+    }
 
     const anc = tagged(state.anc);
     setUiAncMode(anc.name || "NoiseCanceling", anc.data ? anc.data.level : undefined, anc.data ? anc.data.focus_on_voice : undefined);
