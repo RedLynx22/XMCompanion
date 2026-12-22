@@ -480,9 +480,7 @@ impl StateMachine {
             }
             // Connect-phase discovery replies (read-only indicators).
             opcodes::V1_CONNECT_SUPPORT_RET => {
-                if let Some(functions) =
-                    commands::parse_support_function_response(&frame.payload)
-                {
+                if let Some(functions) = commands::parse_support_function_response(&frame.payload) {
                     self.state.supported_functions = functions;
                 }
             }
@@ -492,7 +490,9 @@ impl StateMachine {
                 {
                     match inquired {
                         opcodes::DEVICE_INFO_MODEL_NAME => self.state.model_name = Some(value),
-                        opcodes::DEVICE_INFO_FW_VERSION => self.state.firmware_version = Some(value),
+                        opcodes::DEVICE_INFO_FW_VERSION => {
+                            self.state.firmware_version = Some(value)
+                        }
                         _ => {}
                     }
                 }
@@ -745,19 +745,13 @@ mod tests {
         assert_eq!(sm.state.supported_functions, vec![0x11, 0xC1]);
 
         // Model name (0x05 / 0x01).
-        sm.handle_incoming_frame(&MdrFrame::new(
-            2,
-            vec![0x05, 0x01, 0x03, b'X', b'M', b'3'],
-        ))
-        .unwrap();
+        sm.handle_incoming_frame(&MdrFrame::new(2, vec![0x05, 0x01, 0x03, b'X', b'M', b'3']))
+            .unwrap();
         assert_eq!(sm.state.model_name, Some("XM3".to_string()));
 
         // Firmware version (0x05 / 0x02).
-        sm.handle_incoming_frame(&MdrFrame::new(
-            3,
-            vec![0x05, 0x02, 0x02, b'4', b'5'],
-        ))
-        .unwrap();
+        sm.handle_incoming_frame(&MdrFrame::new(3, vec![0x05, 0x02, 0x02, b'4', b'5']))
+            .unwrap();
         assert_eq!(sm.state.firmware_version, Some("45".to_string()));
 
         // Upscaling effect (0x15): type + status.

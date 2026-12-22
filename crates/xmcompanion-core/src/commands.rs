@@ -1230,9 +1230,15 @@ mod tests {
     #[test]
     fn parse_support_function_rejects_wrong_opcode_and_truncation() {
         // Wrong opcode → None.
-        assert_eq!(parse_support_function_response(&[0x06, 0x00, 0x01, 0x11]), None);
+        assert_eq!(
+            parse_support_function_response(&[0x06, 0x00, 0x01, 0x11]),
+            None
+        );
         // len says 3 but only 1 FunctionType follows → None (no panic).
-        assert_eq!(parse_support_function_response(&[0x07, 0x00, 0x03, 0x11]), None);
+        assert_eq!(
+            parse_support_function_response(&[0x07, 0x00, 0x03, 0x11]),
+            None
+        );
         // Header-only payload → None.
         assert_eq!(parse_support_function_response(&[0x07, 0x00]), None);
     }
@@ -1252,7 +1258,9 @@ mod tests {
     #[test]
     fn parse_device_info_reads_model_and_firmware() {
         // Real WH-1000XM3 replies: model "WH-1000XM3" (len 0x0A), fw "4.5.2" (len 0x05).
-        let model = [0x05, 0x01, 0x0A, b'W', b'H', b'-', b'1', b'0', b'0', b'0', b'X', b'M', b'3'];
+        let model = [
+            0x05, 0x01, 0x0A, b'W', b'H', b'-', b'1', b'0', b'0', b'0', b'X', b'M', b'3',
+        ];
         assert_eq!(
             parse_device_info_response(&model),
             Some((0x01, "WH-1000XM3".to_string()))
@@ -1281,7 +1289,10 @@ mod tests {
         );
         // Too short / wrong opcode → None.
         assert_eq!(parse_upscaling_effect_response(&[0x15, 0x00, 0x00]), None);
-        assert_eq!(parse_upscaling_effect_response(&[0x14, 0x00, 0x00, 0x02]), None);
+        assert_eq!(
+            parse_upscaling_effect_response(&[0x14, 0x00, 0x00, 0x02]),
+            None
+        );
     }
 
     #[test]
