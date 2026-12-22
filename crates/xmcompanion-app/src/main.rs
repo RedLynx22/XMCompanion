@@ -597,6 +597,25 @@ fn set_dsee(
     })
 }
 
+/// Start or cancel the NC optimizer calibration (OPT SET 0x84). `start` = true
+/// begins the calibration, false cancels it. Progress is reported asynchronously
+/// by the headset through the 0x85 NTFY, which updates `nc_optimizer_status`.
+#[tauri::command]
+fn set_nc_optimizer(state: State<AppState>, start: bool) -> Result<CommandResult, String> {
+    let control = if start {
+        commands::opcodes::OPT_CONTROL_START
+    } else {
+        commands::opcodes::OPT_CONTROL_CANCEL
+    };
+    let wire = commands::build_v1_nc_optimizer_set(control);
+    send_payload(&state.session, wire.clone())?;
+    Ok(CommandResult {
+        status: "ok".to_string(),
+        message: None,
+        wire_hex: Some(wire_of(&wire)),
+    })
+}
+
 #[tauri::command]
 fn set_bluetooth_quality(
     app: tauri::AppHandle,
@@ -1264,6 +1283,7 @@ fn main() {
             set_anc_mode,
             set_equalizer,
             set_dsee,
+            set_nc_optimizer,
             set_bluetooth_quality,
             set_touch_sensor,
             set_pause_when_removed,

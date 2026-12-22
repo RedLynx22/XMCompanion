@@ -134,6 +134,18 @@ const I18N = {
     codec_in_call: "In call",
     device_model_label: "Model",
     device_firmware_label: "Firmware",
+    nc_optimizer_label: "NC Optimizer",
+    nc_optimizer_idle: "idle",
+    nc_optimizer_personal: "personal",
+    nc_optimizer_barometric: "barometric",
+    nc_optimizer_optimizing: "optimizing",
+    nc_optimizer_end: "done",
+    nc_optimizer_start: "Run calibration",
+    nc_optimizer_cancel: "Cancel",
+    nc_optimizer_hint: "Put on your headphones and stay still while the tones play.",
+    nc_optimizer_running: "Calibrating - keep your headphones on and still.",
+    nc_optimizer_complete: "Optimization complete.",
+    nc_optimizer_unavailable: "This device does not report optimizer status.",
     upscaling_type_hx: "DSEE HX",
     upscaling_type_dsee: "DSEE",
     upscaling_type_hx_ai: "DSEE HX AI",
@@ -177,6 +189,18 @@ const I18N = {
     codec_in_call: "In chiamata",
     device_model_label: "Modello",
     device_firmware_label: "Firmware",
+    nc_optimizer_label: "Ottimizzatore NC",
+    nc_optimizer_idle: "inattivo",
+    nc_optimizer_personal: "personale",
+    nc_optimizer_barometric: "barometrica",
+    nc_optimizer_optimizing: "ottimizzando",
+    nc_optimizer_end: "completata",
+    nc_optimizer_start: "Avvia calibrazione",
+    nc_optimizer_cancel: "Annulla",
+    nc_optimizer_hint: "Indossa le cuffie e resta fermo mentre suonano i toni.",
+    nc_optimizer_running: "Calibrazione in corso - tieni le cuffie indosso e resta fermo.",
+    nc_optimizer_complete: "Ottimizzazione completata.",
+    nc_optimizer_unavailable: "Questo dispositivo non riporta lo stato dell'ottimizzatore.",
     upscaling_type_hx: "DSEE HX",
     upscaling_type_dsee: "DSEE",
     upscaling_type_hx_ai: "DSEE HX AI",
@@ -206,6 +230,9 @@ const PRESETS = {
 
 let currentAncMode = "NoiseCanceling";
 let debounceTimer = null;
+// Latest NC optimizer calibration status (0x83 RET / 0x85 NTFY), or null when the
+// device has not reported it. Drives the start/cancel control in the ANC card.
+let ncOptimizerStatus = null;
 
 function debounce(func, delay = 75) {
   return (...args) => {
@@ -675,6 +702,41 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // NC optimizer calibration state (0x83 RET / 0x85 NTFY): idle / personal /
+    // barometric / optimizing / end. Also drives the start/cancel control.
+    const rawOpt = state.nc_optimizer_status;
+    ncOptimizerStatus = rawOpt === undefined || rawOpt === null ? null : rawOpt;
+    const inProgress =
+      ncOptimizerStatus === 1 || ncOptimizerStatus === 2 || ncOptimizerStatus === 16;
+    const optChip = document.getElementById("nc-optimizer-chip");
+    if (optChip) {
+      if (ncOptimizerStatus === null) {
+        optChip.textContent = "\u2014";
+      } else {
+        const statusNames = {
+          0: t("nc_optimizer_idle"),
+          1: t("nc_optimizer_personal"),
+          2: t("nc_optimizer_barometric"),
+          16: t("nc_optimizer_optimizing"),
+          17: t("nc_optimizer_end")
+        };
+        optChip.textContent = statusNames[ncOptimizerStatus] || ("NC #" + ncOptimizerStatus);
+      }
+    }
+    const optBtn = document.getElementById("nc-optimizer-btn");
+    if (optBtn) {
+      optBtn.disabled = ncOptimizerStatus === null;
+      optBtn.textContent = inProgress ? t("nc_optimizer_cancel") : t("nc_optimizer_start");
+    }
+    const optMsg = document.getElementById("nc-optimizer-msg");
+    if (optMsg) {
+      let msgKey = "nc_optimizer_hint";
+      if (ncOptimizerStatus === null) msgKey = "nc_optimizer_unavailable";
+      else if (inProgress) msgKey = "nc_optimizer_running";
+      else if (ncOptimizerStatus === 17) msgKey = "nc_optimizer_complete";
+      optMsg.textContent = t(msgKey);
+    }
+
     const anc = tagged(state.anc);
     setUiAncMode(anc.name || "NoiseCanceling", anc.data ? anc.data.level : undefined, anc.data ? anc.data.focus_on_voice : undefined);
 
@@ -802,6 +864,19 @@ if (window.__TAURI__ && window.__TAURI__.event) {
 
   const btnRunDiag = document.getElementById("btn-run-diag");
   if (btnRunDiag) btnRunDiag.addEventListener("click", refreshDiagnostics);
+
+  // NC optimizer: start or cancel the calibration (OPT SET 0x84). The button
+  // toggles based on the reported status; progress arrives via the 0x85 NTFY.
+  const btnNcOptimizer = document.getElementById("nc-optimizer-btn");
+  if (btnNcOptimizer) {
+    btnNcOptimizer.addEventListener("click", () => {
+      const inProgress =
+        ncOptimizerStatus === 1 || ncOptimizerStatus === 2 || ncOptimizerStatus === 16;
+      invoke("set_nc_optimizer", { start: !inProgress })
+        .then(() => refreshDeviceState())
+        .catch((e) => console.error(e));
+    });
+  }
 
   const btnBannerReconnect = document.getElementById("btn-banner-reconnect");
   if (btnBannerReconnect) {

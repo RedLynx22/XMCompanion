@@ -48,6 +48,11 @@ enum Commands {
         /// One or more payloads, each quoted, e.g. "d8 d1 01 00" "d6 d1"
         payloads: Vec<String>,
     },
+    /// Start or cancel the NC optimizer calibration (start|cancel) and watch progress
+    Optimizer {
+        /// "start" to begin the calibration, "cancel" to abort it
+        action: String,
+    },
     /// Log every wire frame for N seconds and test recovery after silence
     Monitor {
         /// Seconds to keep the channel open and poll
@@ -154,6 +159,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 session.sm.state.mdr_codec
             );
             println!(
+                "NC optimizer: {}",
+                session
+                    .sm
+                    .state
+                    .nc_optimizer_status
+                    .map(commands::nc_optimizer_status_name)
+                    .unwrap_or("not reported")
+            );
+            println!(
                 "Functions:   {} (0x07 support-function list)",
                 session
                     .sm
@@ -243,6 +257,69 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 session.sm.state.settings.audio.dsee,
                 session.sm.state.settings.pause_when_removed,
                 session.sm.state.settings.auto_power_off,
+            );
+        }
+        Commands::Optimizer { action } => {
+            let control = match action.to_lowercase().as_str() {
+                "start" => commands::opcodes::OPT_CONTROL_START,
+                "cancel" => commands::opcodes::OPT_CONTROL_CANCEL,
+                _ => {
+                    return Err(format!(
+                        "Unknown optimizer action '{action}' (use start or cancel)"
+                    )
+                    .into())
+                }
+            };
+            let mut session = LiveSession::open().await?;
+            session.bootstrap()?;
+            let payload = commands::build_v1_nc_optimizer_set(control);
+            println!("TX {}", hex(&payload));
+            session
+                .link
+                .send(&payload)
+                .map_err(|_| std::io::Error::other("control channel closed"))?;
+            // Observe continuously (no early break on silence) so every phase
+            // notification during the calibration is captured. OPT status frames
+            // (0x83 RET / 0x85 NTFY) are decoded inline for clarity. Stop early
+            // once the optimizer reports END (17); otherwise cap at 45 s.
+            let deadline = Instant::now() + Duration::from_secs(45);
+            let mut completed = false;
+            while Instant::now() < deadline && !completed {
+                match session.frames.recv_timeout(Duration::from_millis(300)) {
+                    Ok(frame) => {
+                        let payload = &frame.payload;
+                        println!("RX {:02X?}", payload);
+                        if payload.len() >= 4
+                            && (payload[0] == commands::opcodes::V1_OPT_STATUS_RET
+                                || payload[0] == commands::opcodes::V1_OPT_STATUS_NOTIFY)
+                        {
+                            if let Some((_, st)) = commands::parse_v1_nc_optimizer_status(payload) {
+                                println!(
+                                    "   -> NC optimizer: {}",
+                                    commands::nc_optimizer_status_name(st)
+                                );
+                                if st == 17 {
+                                    completed = true; // OPTIMIZER_END
+                                }
+                            }
+                        }
+                        let _ = session.sm.handle_incoming_frame(&frame);
+                        for queued in session.sm.drain_outbound() {
+                            let _ = session.link.send(&queued);
+                        }
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            println!(
+                "NC optimizer (final): {}",
+                session
+                    .sm
+                    .state
+                    .nc_optimizer_status
+                    .map(commands::nc_optimizer_status_name)
+                    .unwrap_or("not reported")
             );
         }
         Commands::Set { what, value } => {

@@ -110,6 +110,10 @@ pub struct HeadphoneState {
     /// MDR source; the AltA2DP registry stays the richer one when that driver
     /// is installed.
     pub mdr_codec: Option<u8>,
+    /// NC optimizer calibration state (`0x83` byte 3): 0=IDLE,
+    /// 1=IN_PROGRESS_OF_PERSONAL, 2=IN_PROGRESS_OF_BAROMETRIC_PRESSURE,
+    /// 16=OPTIMIZING, 17=OPTIMIZER_END. None until the `0x82/0x83` query lands.
+    pub nc_optimizer_status: Option<u8>,
     pub equalizer: EqualizerState,
     pub settings: DeviceSettings,
     pub capabilities: Capabilities,
@@ -134,6 +138,7 @@ impl Default for HeadphoneState {
             upscaling_effect_type: None,
             upscaling_effect_status: None,
             mdr_codec: None,
+            nc_optimizer_status: None,
             equalizer: EqualizerState::default(),
             settings: DeviceSettings::default(),
             capabilities: Capabilities::default(),
@@ -156,6 +161,7 @@ impl HeadphoneState {
         self.upscaling_effect_type = None;
         self.upscaling_effect_status = None;
         self.mdr_codec = None;
+        self.nc_optimizer_status = None;
         self.capabilities = Capabilities::default();
     }
 
@@ -367,6 +373,8 @@ impl StateMachine {
         ));
         frames.push(commands::build_v1_upscaling_effect_query());
         frames.push(commands::build_v1_audio_codec_query());
+        // NC optimizer calibration state (read-only; the XM3 answers 0x82/0x83).
+        frames.push(commands::build_v1_nc_optimizer_query());
 
         // Wind reduction is a v2-only command: on MDR v1 hardware it never answers.
         if self.state.protocol == Some(ProtocolVersion::V2) {
@@ -508,6 +516,11 @@ impl StateMachine {
             opcodes::V1_AUDIO_CODEC_RET => {
                 if let Some(codec) = commands::parse_audio_codec_response(&frame.payload) {
                     self.state.mdr_codec = Some(codec);
+                }
+            }
+            opcodes::V1_OPT_STATUS_RET | opcodes::V1_OPT_STATUS_NOTIFY => {
+                if let Some((_, status)) = commands::parse_v1_nc_optimizer_status(&frame.payload) {
+                    self.state.nc_optimizer_status = Some(status);
                 }
             }
             opcodes::V1_SYSTEM_RET | opcodes::V1_SYSTEM_NOTIFY => {
@@ -726,9 +739,9 @@ mod tests {
         assert_eq!(frames[0], vec![0x00, 0x00]);
         assert_eq!(frames[1], vec![0x10, 0x00]);
         // handshake + 7 feature queries + speak_to_chat + 3 GS capability probes
-        // + 5 connect-phase discovery queries (support function, model name,
-        // firmware version, upscaling effect, audio codec).
-        assert_eq!(frames.len(), 17);
+        // + 6 connect-phase discovery queries (support function, model name,
+        // firmware version, upscaling effect, audio codec, NC optimizer).
+        assert_eq!(frames.len(), 18);
         assert_eq!(sm.state.capabilities.wind_reduction, Some(false));
         assert!(sm.has_pending());
     }
@@ -765,6 +778,11 @@ mod tests {
             .unwrap();
         assert_eq!(sm.state.mdr_codec, Some(0x02));
 
+        // NC optimizer status (0x83): enabled + IDLE.
+        sm.handle_incoming_frame(&MdrFrame::new(6, vec![0x83, 0x01, 0x00, 0x00]))
+            .unwrap();
+        assert_eq!(sm.state.nc_optimizer_status, Some(0x00));
+
         // A reconnect clears the discovery state.
         sm.state.reset_for_reconnect();
         assert!(sm.state.supported_functions.is_empty());
@@ -772,6 +790,7 @@ mod tests {
         assert_eq!(sm.state.firmware_version, None);
         assert_eq!(sm.state.upscaling_effect_type, None);
         assert_eq!(sm.state.mdr_codec, None);
+        assert_eq!(sm.state.nc_optimizer_status, None);
     }
 
     #[test]

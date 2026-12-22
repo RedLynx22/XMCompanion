@@ -94,6 +94,21 @@ pub mod opcodes {
     pub const V1_AUDIO_CODEC_GET: u8 = 0x18;
     pub const V1_AUDIO_CODEC_RET: u8 = 0x19;
 
+    // OPT family (MDR v1): NC optimizer calibration state and control. Status
+    // GET/RET verified live on WH-1000XM3 fw 4.5.2; SET starts/cancels the
+    // calibration and NTFY pushes progress while it runs.
+    pub const V1_OPT_STATUS_GET: u8 = 0x82;
+    pub const V1_OPT_STATUS_RET: u8 = 0x83;
+    pub const V1_OPT_SET_STATUS: u8 = 0x84;
+    pub const V1_OPT_STATUS_NOTIFY: u8 = 0x85;
+    /// `OptimizerInquiredType::NC_OPTIMIZER` — payload byte 1 of the query/SET.
+    pub const OPT_INQUIRED_NC_OPTIMIZER: u8 = 0x01;
+    /// `CommonStatus::ENABLE` — fixed payload byte 2 of the optimizer SET.
+    pub const COMMON_STATUS_ENABLE: u8 = 0x00;
+    /// `OptimizerControl` — payload byte 3 of the optimizer SET.
+    pub const OPT_CONTROL_CANCEL: u8 = 0x00;
+    pub const OPT_CONTROL_START: u8 = 0x01;
+
     // NOTE: the firmware-update family (UPDT 0x34-0x37) is deliberately NOT
     // implemented. Sending 0x36/0x37 can initiate a firmware transfer and brick
     // the headset. See docs/decisions/0002-no-firmware-update.md. The firmware
@@ -707,6 +722,29 @@ pub fn build_v1_audio_codec_query() -> Vec<u8> {
     vec![opcodes::V1_AUDIO_CODEC_GET, 0x00]
 }
 
+/// OPT family status query (MDR v1): asks the headset for the NC optimizer
+/// calibration state. Read-only; verified live on WH-1000XM3 fw 4.5.2.
+pub fn build_v1_nc_optimizer_query() -> Vec<u8> {
+    vec![
+        opcodes::V1_OPT_STATUS_GET,
+        opcodes::OPT_INQUIRED_NC_OPTIMIZER,
+    ]
+}
+
+/// OPT family SET (MDR v1): start or cancel the NC optimizer calibration.
+///
+/// Layout: `[SET, inquired=NC_OPTIMIZER, CommonStatus::ENABLE, control]`. Pass
+/// `opcodes::OPT_CONTROL_START` (0x01) to begin, `opcodes::OPT_CONTROL_CANCEL`
+/// (0x00) to abort. The headset reports progress through the `0x85` NTFY.
+pub fn build_v1_nc_optimizer_set(control: u8) -> Vec<u8> {
+    vec![
+        opcodes::V1_OPT_SET_STATUS,
+        opcodes::OPT_INQUIRED_NC_OPTIMIZER,
+        opcodes::COMMON_STATUS_ENABLE,
+        control,
+    ]
+}
+
 /// Parse an MDR v1 `0x07` support-function reply:
 /// `[0x07][inquired][len][FunctionType…]`. Returns the list of FunctionType
 /// bytecodes the headset implements.
@@ -758,6 +796,42 @@ pub fn parse_audio_codec_response(payload: &[u8]) -> Option<u8> {
         return None;
     }
     Some(payload[2])
+}
+
+/// Parse the MDR v1 OPT-family status reply (`0x83`) or progress notification
+/// (`0x85`); both carry the same four-byte layout.
+///
+/// Layout: `[opcode, inquired, protocol_status, optimizer_status]` — exactly
+/// four bytes, inquired byte `NC_OPTIMIZER`. Returns `(enabled,
+/// optimizer_status)`: `enabled` is true when the protocol-status byte is
+/// ENABLE (0); `optimizer_status` is the `ProtocolOptimizerStatus` byte
+/// (IDLE=0, IN_PROGRESS_OF_PERSONAL=1, IN_PROGRESS_OF_BAROMETRIC_PRESSURE=2,
+/// OPTIMIZING=16, OPTIMIZER_END=17). Verified live on WH-1000XM3 fw 4.5.2.
+pub fn parse_v1_nc_optimizer_status(payload: &[u8]) -> Option<(bool, u8)> {
+    if payload.len() != 4 {
+        return None;
+    }
+    if payload[0] != opcodes::V1_OPT_STATUS_RET && payload[0] != opcodes::V1_OPT_STATUS_NOTIFY {
+        return None;
+    }
+    if payload[1] != opcodes::OPT_INQUIRED_NC_OPTIMIZER {
+        return None;
+    }
+    // ProtocolStatus: ENABLE = 0, DISABLE = 1.
+    Some((payload[2] == 0, payload[3]))
+}
+
+/// Human-readable name for a `ProtocolOptimizerStatus` byte (the `0x83` reply
+/// payload byte 3), used by the CLI/UI to label the NC optimizer state.
+pub fn nc_optimizer_status_name(status: u8) -> &'static str {
+    match status {
+        0x00 => "idle",
+        0x01 => "in_progress_personal",
+        0x02 => "in_progress_barometric",
+        0x10 => "optimizing",
+        0x11 => "optimizer_end",
+        _ => "unknown",
+    }
 }
 
 #[cfg(test)]
@@ -1303,5 +1377,53 @@ mod tests {
         // Too short / wrong opcode → None.
         assert_eq!(parse_audio_codec_response(&[0x19, 0x00]), None);
         assert_eq!(parse_audio_codec_response(&[0x18, 0x00, 0x02]), None);
+    }
+
+    #[test]
+    fn nc_optimizer_query_and_parse() {
+        assert_eq!(build_v1_nc_optimizer_query(), vec![0x82, 0x01]);
+        // Real WH-1000XM3 reply: enabled + IDLE.
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x83, 0x01, 0x00, 0x00]),
+            Some((true, 0x00))
+        );
+        // Optimizing (16) while enabled.
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x83, 0x01, 0x00, 0x10]),
+            Some((true, 0x10))
+        );
+        // Disabled (protocol status byte = 1).
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x83, 0x01, 0x01, 0x00]),
+            Some((false, 0x00))
+        );
+        // Wrong length / wrong opcode / wrong inquired → None.
+        assert_eq!(parse_v1_nc_optimizer_status(&[0x83, 0x01, 0x00]), None);
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x82, 0x01, 0x00, 0x00]),
+            None
+        );
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x83, 0x02, 0x00, 0x00]),
+            None
+        );
+        // NTFY (0x85) carries the same layout as the RET and must parse too.
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x85, 0x01, 0x00, 0x01]),
+            Some((true, 0x01))
+        );
+        assert_eq!(
+            parse_v1_nc_optimizer_status(&[0x85, 0x01, 0x00, 0x11]),
+            Some((true, 0x11))
+        );
+        // SET builder: START and CANCEL.
+        assert_eq!(
+            build_v1_nc_optimizer_set(opcodes::OPT_CONTROL_START),
+            vec![0x84, 0x01, 0x00, 0x01]
+        );
+        assert_eq!(
+            build_v1_nc_optimizer_set(opcodes::OPT_CONTROL_CANCEL),
+            vec![0x84, 0x01, 0x00, 0x00]
+        );
     }
 }
