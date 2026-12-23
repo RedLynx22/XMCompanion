@@ -160,10 +160,16 @@ fn reader_loop(
             Ok(n) => {
                 last_rx_ms.store(now_ms(), Ordering::SeqCst);
                 for &byte in &buffer[..n] {
+                    if escaping {
+                        // Byte right after a 0x3D escape is escaped payload, never a
+                        // marker; keep it raw so decode_wire unescapes the pair once.
+                        current.push(byte);
+                        escaping = false;
+                        continue;
+                    }
                     if byte == WIRE_START_MARKER {
                         current.clear();
                         in_frame = true;
-                        escaping = false;
                         continue;
                     }
                     if !in_frame {
@@ -206,11 +212,12 @@ fn reader_loop(
                         continue;
                     }
                     if byte == WIRE_ESCAPE_BYTE {
+                        // Keep the escape char so decode_wire unescapes the 0x3D pair.
+                        current.push(byte);
                         escaping = true;
                         continue;
                     }
-                    current.push(if escaping { byte | 0x10 } else { byte });
-                    escaping = false;
+                    current.push(byte);
                 }
             }
             Err(_) => {
