@@ -18,7 +18,7 @@ impl LocaleBundle {
         strings.insert("tab_dashboard".into(), "Dashboard".into());
         strings.insert("tab_profiles".into(), "Profiles & EQ".into());
         strings.insert("tab_audio".into(), "Windows & Audio".into());
-        strings.insert("tab_architecture".into(), "Architecture".into());
+        strings.insert("tab_architecture".into(), "Architecture & Wire".into());
         strings.insert("anc_title".into(), "Noise Canceling & Ambient Sound".into());
         strings.insert("mode_nc".into(), "Noise Canceling".into());
         strings.insert("mode_ambient".into(), "Ambient Sound".into());
@@ -46,7 +46,7 @@ impl LocaleBundle {
         strings.insert("tab_dashboard".into(), "Pannello".into());
         strings.insert("tab_profiles".into(), "Profili & EQ".into());
         strings.insert("tab_audio".into(), "Windows & Audio".into());
-        strings.insert("tab_architecture".into(), "Architettura".into());
+        strings.insert("tab_architecture".into(), "Architettura & Pacchetti".into());
         strings.insert(
             "anc_title".into(),
             "Eliminazione Rumore & Suono Ambiente".into(),
