@@ -217,7 +217,10 @@ impl AudioEndpointSanitizer {
         match Self::enumerate_render_endpoints() {
             Ok(endpoints) => endpoints
                 .iter()
-                .any(|e| e.is_hands_free && (e.is_default || endpoints.len() > 1)),
+                // Hands-Free counts as active only when it is the system default
+                // render endpoint (the one actually in use); the mere presence of
+                // extra endpoints does not make it active.
+                .any(|e| e.is_hands_free && e.is_default),
             Err(_) => false,
         }
     }
