@@ -306,6 +306,9 @@ const I18N = {
     banner_no_audio_body: "No active Sony Bluetooth audio connection found.",
     notice_prefix: "Notice:",
     status_prefix: "Status:",
+    diag_checking: "Checking environment...",
+    pairing_status_default: "XMCompanion is actively scanning for your headphones...",
+    pairing_live_default: "Searching for paired Classic Bluetooth device...",
     connected_colon: "Connected:",
     diag_channel_live: "Control channel live",
     diag_audio_endpoints: "audio endpoints",
@@ -504,12 +507,12 @@ const I18N = {
     close_pairing_assistant: "Chiudi l'assistente di abbinamento",
     pairing_intro: "Segui questi 3 passaggi per abbinalle e ottenere audio stereo ad alta risoluzione e i controlli di XMCompanion.",
     pairing_step1_title: "Porta le cuffie in modalità di abbinamento Bluetooth",
-    pairing_step1_desc: "Spegni le cuffie. Poi tieni premuto il pulsante <strong>Power</strong> per <strong>7 secondi</strong> finché non senti <em>\"Bluetooth pairing\"</em> e il LED blu lampeggia rapidamente a coppie.",
+    pairing_step1_desc: "<strong>Spegni</strong> le cuffie. Poi tieni premuto il pulsante <strong>Power</strong> per <strong>7 secondi</strong> finché non senti <em>\"Bluetooth pairing\"</em> e il LED blu lampeggia rapidamente a coppie.",
     pairing_step2_title: "Avvia l'abbinamento Bluetooth di Windows",
     pairing_step2_desc: "Fai clic qui sotto per aprire la finestra di abbinamento nativa di Windows:",
     btn_launch_device_wizard: "Avvia la procedura di abbinamento di Windows",
     btn_launch_add_device: "Apri «Aggiungi dispositivo» de Windows",
-    pairing_warning: "⚠️ IMPORTANTE: nell'elenco dei dispositivi, seleziona <strong>WH-1000XM3</strong> con l'icona <strong>Cuffie</strong>. NON selezionate <em>LE_WH-1000XM3</em> (il prefisso LE è solo beacon, senza audio).",
+    pairing_warning: "⚠️ IMPORTANTE: nell'elenco dei dispositivi, seleziona <strong>WH-1000XM3</strong> con l'icona <strong>Cuffie</strong>. <em>NON</em> selezionate <em>LE_WH-1000XM3</em> (il prefisso LE è solo beacon, senza audio).",
     pairing_step3_title: "Rilevamento e collegamento automatici",
     btn_pairing_open_settings: "Apri le impostazioni Bluetooth",
     btn_finish_pairing: "Fatto",
@@ -531,6 +534,9 @@ const I18N = {
     banner_no_audio_body: "Nessuna connessione audio Bluetooth Sony attiva trovata.",
     notice_prefix: "Avviso:",
     status_prefix: "Stato:",
+    diag_checking: "Controllo ambiente...",
+    pairing_status_default: "XMCompanion sta cercando attivamente le tue cuffie...",
+    pairing_live_default: "Ricerca del dispositivo Bluetooth Classic abbinato...",
     connected_colon: "Connesso:",
     diag_channel_live: "Canale di controllo attivo",
     diag_audio_endpoints: "endpoint audio",
@@ -729,12 +735,12 @@ const I18N = {
     close_pairing_assistant: "Cerrar el asistente de emparejamiento",
     pairing_intro: "Sigue estos 3 pasos para emparejarlos y disfrutar del audio estéreo de alta resolución y los controles de XMCompanion.",
     pairing_step1_title: "Pon los auriculares en modo de emparejamiento Bluetooth",
-    pairing_step1_desc: "Apaga los auriculares. Luego mantén pulsado el botón <strong>Power</strong> durante <strong>7 segundos</strong> hasta que oigas <em>\"Bluetooth pairing\"</em> y el LED azul parpadee rápidamente a pares.",
+    pairing_step1_desc: "<strong>Apaga</strong> los auriculares. Luego mantén pulsado el botón <strong>Power</strong> durante <strong>7 segundos</strong> hasta que oigas <em>\"Bluetooth pairing\"</em> y el LED azul parpadee rápidamente a pares.",
     pairing_step2_title: "Lanzar el emparejamiento Bluetooth de Windows",
     pairing_step2_desc: "Haz clic debajo para abrir el diálogo de emparejamiento nativo de Windows:",
     btn_launch_device_wizard: "Lanzar el asistente de emparejamiento de Windows",
     btn_launch_add_device: "Abrir «Añadir un dispositivo» de Windows",
-    pairing_warning: "⚠️ IMPORTANTE: en la lista de dispositivos, selecciona <strong>WH-1000XM3</strong> con el icono de <strong>Auriculares</strong>. NO selecciones <em>LE_WH-1000XM3</em> (el prefijo LE es solo beacon, sin sonido).",
+    pairing_warning: "⚠️ IMPORTANTE: en la lista de dispositivos, selecciona <strong>WH-1000XM3</strong> con el icono de <strong>Auriculares</strong>. <em>NO</em> selecciones <em>LE_WH-1000XM3</em> (el prefijo LE es solo beacon, sin sonido).",
     pairing_step3_title: "Detección y conexión automáticas",
     btn_pairing_open_settings: "Abrir la configuración de Bluetooth",
     btn_finish_pairing: "Hecho",
@@ -756,6 +762,9 @@ const I18N = {
     banner_no_audio_body: "No se ha encontrado ninguna conexión de audio Bluetooth Sony activa.",
     notice_prefix: "Aviso:",
     status_prefix: "Estado:",
+    diag_checking: "Comprobando entorno...",
+    pairing_status_default: "XMCompanion está buscando activamente tus auriculares...",
+    pairing_live_default: "Buscando el dispositivo Bluetooth Classic emparejado...",
     connected_colon: "Conectado:",
     diag_channel_live: "Canal de control activo",
     diag_audio_endpoints: "endpoints de audio",
@@ -890,6 +899,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const lang = e.target.value;
     applyLanguage(lang);
     invoke("set_language", { lang }).catch(console.error);
+    // Re-render JS-managed dynamic text immediately in the new language (read-only refreshes).
+    if (typeof refreshCodecInfo === "function") { try { refreshCodecInfo(); } catch (e) {} }
+    if (typeof refreshDeviceState === "function") { try { refreshDeviceState(); } catch (e) {} }
+    if (typeof refreshDiagnostics === "function") { try { refreshDiagnostics(); } catch (e) {} }
+    if (typeof refreshDashboard === "function") { try { refreshDashboard(); } catch (e) {} }
+    try { if (ambientSlider && ambientVal) ambientVal.textContent = `${t("lbl_level")} ${ambientSlider.value}`; } catch (e) {}
   });
 
   // Onboarding Modal
@@ -1408,6 +1423,10 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   }
 
   const deviceNameEl = document.getElementById("device-name");
+
+  // Initialize JS-managed dynamic text in the active language (before first async refresh).
+  if (ambientSlider && ambientVal) ambientVal.textContent = `${t("lbl_level")} ${ambientSlider.value}`;
+  if (diagSummary) diagSummary.textContent = `${t("status_prefix")} ${t("diag_checking")}`;
 
   refreshDeviceState();
   // The bootstrap handshake + inquiries take ~1.5 s, so poll again once they land.
