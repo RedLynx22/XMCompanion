@@ -1,4 +1,3 @@
-mod framing;
 mod monitor;
 
 use clap::{Parser, Subcommand};

@@ -6,12 +6,10 @@
 
 use std::time::{Duration, Instant};
 use xmcompanion_core::commands;
+use xmcompanion_core::framing::FrameAssembler;
 use xmcompanion_core::models::{AncMode, HeadphoneModel, ProtocolVersion};
-use xmcompanion_core::protocol::MdrFrame;
+use xmcompanion_core::protocol::{MdrFrame, DATA_TYPE_ACK};
 use xmcompanion_windows::{open_control_channel, ControlChannel, WindowsBluetoothManager};
-
-use crate::framing::FrameAssembler;
-use xmcompanion_core::protocol::DATA_TYPE_ACK;
 
 fn hex(bytes: &[u8]) -> String {
     bytes

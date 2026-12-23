@@ -1,12 +1,13 @@
 //! Shared byte-stuffing frame assembler for MDR wire traffic.
 //!
-//! The CLI monitor scans raw socket bytes for the MDR wire markers, collects
-//! the escaped body of each frame and hands the reassembled packet to
-//! `MdrFrame::decode_wire`. Keeping that scan in one small state machine
-//! prevents the framing semantics from drifting between call sites (the
-//! double-unescape bug once lived in two copies of this loop).
+//! Call sites (the CLI traffic monitor and the Windows link reader) scan raw
+//! socket bytes for the MDR wire markers, collect the escaped body of each
+//! frame and hand the reassembled packet to `MdrFrame::decode_wire`. Keeping
+//! that scan in one small state machine prevents the framing semantics from
+//! drifting between call sites (the double-unescape bug once lived in two
+//! copies of this loop).
 
-use xmcompanion_core::protocol::{WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER};
+use crate::protocol::{WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER};
 
 /// Generous upper bound on the bytes accumulated while assembling one MDR
 /// frame; exceeding it means the stream is noise, so the assembler resyncs
@@ -18,16 +19,18 @@ const MAX_ASSEMBLY_BYTES: usize = 1024;
 ///
 /// Feed bytes with [`FrameAssembler::push`]; whenever a byte completed a
 /// frame, `push` returns the reassembled packet (markers included), ready for
-/// [`MdrFrame::decode_wire`]. Bytes are collected raw and still escaped: a byte
+/// `MdrFrame::decode_wire`. Bytes are collected raw and still escaped: a byte
 /// right after a `0x3D` escape is payload, never a marker, and the escape pair
 /// is kept verbatim so `decode_wire` unescapes exactly once.
-pub(crate) struct FrameAssembler {
+pub struct FrameAssembler {
     /// Raw (still escaped) bytes of the frame currently being assembled.
     buffer: Vec<u8>,
     /// True between a start marker and the matching end marker.
     in_frame: bool,
     /// True right after a `0x3D` escape byte; the next byte is payload.
     escaping: bool,
+    /// How many times the buffer was dropped as overlong noise so far.
+    overlong_resyncs: u64,
 }
 
 impl Default for FrameAssembler {
@@ -36,18 +39,19 @@ impl Default for FrameAssembler {
             buffer: Vec::with_capacity(64),
             in_frame: false,
             escaping: false,
+            overlong_resyncs: 0,
         }
     }
 }
 
 impl FrameAssembler {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// Feed one raw socket byte. Returns the reassembled wire packet
     /// (`[0x3E] .. [0x3C]`) when this byte completed a frame, otherwise `None`.
-    pub(crate) fn push(&mut self, byte: u8) -> Option<Vec<u8>> {
+    pub fn push(&mut self, byte: u8) -> Option<Vec<u8>> {
         if self.escaping {
             // Byte right after a 0x3D escape is escaped payload, never a
             // marker; keep it raw so decode_wire unescapes the pair once.
@@ -86,6 +90,13 @@ impl FrameAssembler {
         None
     }
 
+    /// How many times the assembly buffer was dropped as overlong noise.
+    /// Callers can watch this counter to log resync events without poking
+    /// into the assembler internals.
+    pub fn overlong_resyncs(&self) -> u64 {
+        self.overlong_resyncs
+    }
+
     /// Bound the assembly buffer: a stream of noise that never carries an end
     /// marker would otherwise grow it without limit. Resync when it exceeds a
     /// generous maximum so garbage cannot exhaust memory.
@@ -94,6 +105,7 @@ impl FrameAssembler {
             self.buffer.clear();
             self.in_frame = false;
             self.escaping = false;
+            self.overlong_resyncs += 1;
         }
     }
 }
@@ -101,7 +113,7 @@ impl FrameAssembler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xmcompanion_core::protocol::MdrFrame;
+    use crate::protocol::MdrFrame;
 
     /// Feed every byte of `bytes` and collect the completed packets.
     fn feed_all(asm: &mut FrameAssembler, bytes: &[u8]) -> Vec<Vec<u8>> {
@@ -195,6 +207,7 @@ mod tests {
         }
         assert!(asm.buffer.is_empty(), "overlong buffer must be cleared");
         assert!(!asm.in_frame, "assembler must have resynced");
+        assert_eq!(asm.overlong_resyncs(), 1, "resync must be counted once");
         // After the resync a normal frame still assembles correctly.
         let wire = MdrFrame::new(4, vec![0xAA]).encode_wire();
         let packets = feed_all(&mut asm, &wire);

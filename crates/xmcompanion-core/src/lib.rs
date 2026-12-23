@@ -7,6 +7,7 @@
 
 pub mod commands;
 pub mod config;
+pub mod framing;
 pub mod models;
 pub mod protocol;
 pub mod state;
