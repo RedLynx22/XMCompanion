@@ -31,23 +31,24 @@
       </nav>
 
       <div class="header-status">
-        <select class="select-preset lang-select" id="lang-select" title="UI Language">
+        <select class="select-preset lang-select" id="lang-select" data-i18n-title="title_ui_language" title="UI Language">
           <option value="en">EN</option>
           <option value="it">IT</option>
+          <option value="es">ES</option>
         </select>
-        <button class="btn btn-secondary btn-sm" id="btn-open-pairing" title="Open Guided Headphone Pairing Assistant">Pair Headphones</button>
-        <button class="btn btn-secondary btn-sm" id="btn-open-wizard" title="Open Setup Guide">Wizard</button>
+        <button class="btn btn-secondary btn-sm" id="btn-open-pairing" data-i18n="btn_pair_headphones" data-i18n-title="title_open_pairing" title="Open Guided Headphone Pairing Assistant">Pair Headphones</button>
+        <button class="btn btn-secondary btn-sm" id="btn-open-wizard" data-i18n="btn_wizard" data-i18n-title="title_open_setup_guide" title="Open Setup Guide">Wizard</button>
         <div class="connection-pill" id="connection-pill">
           <span class="status-dot standby" id="status-dot"></span>
           <span id="connection-text">Checking...</span>
         </div>
-        <button class="btn btn-secondary btn-sm" id="btn-reconnect" title="Refresh Bluetooth link">
+        <button class="btn btn-secondary btn-sm" id="btn-reconnect" data-i18n-title="title_refresh_bt" title="Refresh Bluetooth link">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
             <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
           </svg>
           <span data-i18n="btn_reconnect">Reconnect</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-check-updates" title="Check for a new version">
+        <button class="btn btn-secondary btn-sm" id="btn-check-updates" data-i18n-title="title_check_updates" title="Check for a new version">
           <span data-i18n="btn_updates">Updates</span>
         </button>
       </div>
@@ -57,10 +58,10 @@
     <div class="profile-bar">
       <span class="profile-bar-label" data-i18n="quick_profiles">Quick Sound Profiles:</span>
       <div class="profile-chips" id="profile-chips">
-        <button class="profile-chip" data-profile="Focus (ANC + Excited)">Focus (ANC + Excited)</button>
-        <button class="profile-chip" data-profile="Office / Calls (Ambient + Vocal)">Office / Calls (Ambient + Vocal)</button>
-        <button class="profile-chip" data-profile="Cinema / Bass Boost">Cinema / Bass Boost</button>
-        <button class="profile-chip" data-profile="Reference (Flat + ANC Off)">Reference (Flat + ANC Off)</button>
+        <button class="profile-chip" data-profile="Focus (ANC + Excited)" data-i18n="profile_focus">Focus (ANC + Excited)</button>
+        <button class="profile-chip" data-profile="Office / Calls (Ambient + Vocal)" data-i18n="profile_office">Office / Calls (Ambient + Vocal)</button>
+        <button class="profile-chip" data-profile="Cinema / Bass Boost" data-i18n="profile_cinema">Cinema / Bass Boost</button>
+        <button class="profile-chip" data-profile="Reference (Flat + ANC Off)" data-i18n="profile_reference">Reference (Flat + ANC Off)</button>
       </div>
     </div>
 
@@ -75,10 +76,10 @@
       <div class="banner-body" id="banner-body"></div>
       <ol class="banner-steps" id="banner-steps"></ol>
       <div class="banner-actions">
-        <button class="btn btn-primary btn-sm" id="btn-banner-pair">Pairing Assistant</button>
-        <button class="btn btn-secondary btn-sm" id="btn-banner-bluetooth">Open Windows Bluetooth Settings</button>
-        <button class="btn btn-secondary btn-sm" id="btn-banner-sound">Open Sound Settings</button>
-        <button class="btn btn-secondary btn-sm" id="btn-banner-reconnect">Re-Scan Bluetooth</button>
+        <button class="btn btn-primary btn-sm" id="btn-banner-pair" data-i18n="btn_pairing_assistant">Pairing Assistant</button>
+        <button class="btn btn-secondary btn-sm" id="btn-banner-bluetooth" data-i18n="btn_open_bt_settings">Open Windows Bluetooth Settings</button>
+        <button class="btn btn-secondary btn-sm" id="btn-banner-sound" data-i18n="btn_open_sound_settings">Open Sound Settings</button>
+        <button class="btn btn-secondary btn-sm" id="btn-banner-reconnect" data-i18n="btn_rescan_bt">Re-Scan Bluetooth</button>
       </div>
     </div>
 
@@ -144,15 +145,15 @@
               <span data-i18n="ambient_level">Ambient Sound Level</span>
               <span class="slider-value" id="ambient-level-val">Level 7</span>
             </div>
-            <input type="range" min="1" max="20" value="7" class="range-slider" id="ambient-slider" aria-label="Ambient Sound Level Slider" title="Ambient Sound Level (1-20)">
+            <input type="range" min="1" max="20" value="7" class="range-slider" id="ambient-slider" data-i18n-aria-label="aria_ambient_slider" aria-label="Ambient Sound Level Slider" data-i18n-title="title_ambient_slider" title="Ambient Sound Level (1-20)">
             <div class="slider-ticks">
-              <span>Min (1)</span>
-              <span>Balanced (10)</span>
-              <span>Max Transparency (20)</span>
+              <span data-i18n="tick_min">Min (1)</span>
+              <span data-i18n="tick_balanced">Balanced (10)</span>
+              <span data-i18n="tick_max">Max Transparency (20)</span>
             </div>
 
             <label class="checkbox-container">
-              <input type="checkbox" id="voice-focus-check" aria-label="Focus on Voice (attenuate background drone)">
+              <input type="checkbox" id="voice-focus-check" data-i18n-aria-label="voice_focus" aria-label="Focus on Voice (attenuate background drone)">
               <span class="checkbox-label" data-i18n="voice_focus">Focus on Voice (attenuate background drone)</span>
             </label>
           </div>
@@ -163,19 +164,19 @@
       <section class="card">
         <div class="card-header flex-between">
           <h2 data-i18n="eq_title">Hardware Equalizer</h2>
-          <select class="select-preset" id="eq-preset-select" aria-label="Equalizer Sound Preset" title="Select Equalizer Sound Preset">
-            <option value="Off">Flat / Off</option>
-            <option value="Excited" selected>Excited</option>
-            <option value="Bright">Bright</option>
-            <option value="Mellow">Mellow</option>
-            <option value="Relaxed">Relaxed</option>
-            <option value="Vocal">Vocal</option>
-            <option value="TrebleBoost">Treble Boost</option>
-            <option value="BassBoost">Bass Boost</option>
-            <option value="Speech">Speech</option>
-            <option value="Manual">Manual (edited bands)</option>
-            <option value="Custom1">Custom 1</option>
-            <option value="Custom2">Custom 2</option>
+          <select class="select-preset" id="eq-preset-select" data-i18n-aria-label="aria_eq_preset" aria-label="Equalizer Sound Preset" data-i18n-title="title_eq_preset" title="Select Equalizer Sound Preset">
+            <option value="Off" data-i18n="preset_off">Flat / Off</option>
+            <option value="Excited" data-i18n="preset_excited" selected>Excited</option>
+            <option value="Bright" data-i18n="preset_bright">Bright</option>
+            <option value="Mellow" data-i18n="preset_mellow">Mellow</option>
+            <option value="Relaxed" data-i18n="preset_relaxed">Relaxed</option>
+            <option value="Vocal" data-i18n="preset_vocal">Vocal</option>
+            <option value="TrebleBoost" data-i18n="preset_treble_boost">Treble Boost</option>
+            <option value="BassBoost" data-i18n="preset_bass_boost">Bass Boost</option>
+            <option value="Speech" data-i18n="preset_speech">Speech</option>
+            <option value="Manual" data-i18n="preset_manual">Manual (edited bands)</option>
+            <option value="Custom1" data-i18n="preset_custom1">Custom 1</option>
+            <option value="Custom2" data-i18n="preset_custom2">Custom 2</option>
           </select>
         </div>
 
@@ -183,32 +184,32 @@
           <div class="eq-bands">
             <div class="eq-band">
               <span class="band-val" id="val-bass">+3</span>
-              <input type="range" min="-10" max="10" value="3" class="eq-slider" id="eq-bass" aria-label="Equalizer Bass Band" title="Bass (-10 to +10 dB)">
-              <span class="band-lbl">Bass</span>
+              <input type="range" min="-10" max="10" value="3" class="eq-slider" id="eq-bass" data-i18n-aria-label="aria_eq_bass" aria-label="Equalizer Bass Band" data-i18n-title="title_eq_bass" title="Bass (-10 to +10 dB)">
+              <span class="band-lbl" data-i18n="band_bass">Bass</span>
             </div>
             <div class="eq-band">
               <span class="band-val" id="val-400">-1</span>
-              <input type="range" min="-10" max="10" value="-1" class="eq-slider" id="eq-400" aria-label="Equalizer 400 Hertz Band" title="400 Hz (-10 to +10 dB)">
+              <input type="range" min="-10" max="10" value="-1" class="eq-slider" id="eq-400" data-i18n-aria-label="aria_eq_400" aria-label="Equalizer 400 Hertz Band" data-i18n-title="title_eq_400" title="400 Hz (-10 to +10 dB)">
               <span class="band-lbl">400</span>
             </div>
             <div class="eq-band">
               <span class="band-val" id="val-1k">+2</span>
-              <input type="range" min="-10" max="10" value="2" class="eq-slider" id="eq-1k" aria-label="Equalizer 1 Kilohertz Band" title="1 kHz (-10 to +10 dB)">
+              <input type="range" min="-10" max="10" value="2" class="eq-slider" id="eq-1k" data-i18n-aria-label="aria_eq_1k" aria-label="Equalizer 1 Kilohertz Band" data-i18n-title="title_eq_1k" title="1 kHz (-10 to +10 dB)">
               <span class="band-lbl">1k</span>
             </div>
             <div class="eq-band">
               <span class="band-val" id="val-2k5">+4</span>
-              <input type="range" min="-10" max="10" value="4" class="eq-slider" id="eq-2k5" aria-label="Equalizer 2.5 Kilohertz Band" title="2.5 kHz (-10 to +10 dB)">
+              <input type="range" min="-10" max="10" value="4" class="eq-slider" id="eq-2k5" data-i18n-aria-label="aria_eq_2k5" aria-label="Equalizer 2.5 Kilohertz Band" data-i18n-title="title_eq_2k5" title="2.5 kHz (-10 to +10 dB)">
               <span class="band-lbl">2.5k</span>
             </div>
             <div class="eq-band">
               <span class="band-val" id="val-6k3">+3</span>
-              <input type="range" min="-10" max="10" value="3" class="eq-slider" id="eq-6k3" aria-label="Equalizer 6.3 Kilohertz Band" title="6.3 kHz (-10 to +10 dB)">
+              <input type="range" min="-10" max="10" value="3" class="eq-slider" id="eq-6k3" data-i18n-aria-label="aria_eq_6k3" aria-label="Equalizer 6.3 Kilohertz Band" data-i18n-title="title_eq_6k3" title="6.3 kHz (-10 to +10 dB)">
               <span class="band-lbl">6.3k</span>
             </div>
             <div class="eq-band">
               <span class="band-val" id="val-16k">+1</span>
-              <input type="range" min="-10" max="10" value="1" class="eq-slider" id="eq-16k" aria-label="Equalizer 16 Kilohertz Band" title="16 kHz (-10 to +10 dB)">
+              <input type="range" min="-10" max="10" value="1" class="eq-slider" id="eq-16k" data-i18n-aria-label="aria_eq_16k" aria-label="Equalizer 16 Kilohertz Band" data-i18n-title="title_eq_16k" title="16 kHz (-10 to +10 dB)">
               <span class="band-lbl">16k</span>
             </div>
           </div>
@@ -218,7 +219,7 @@
           <svg viewBox="0 0 24 24" width="14" height="14" fill="#c5a059">
             <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
           </svg>
-          <span>Synced to WH-1000XM3 EEPROM via MDR v1 (0x58)</span>
+          <span data-i18n="sync_badge">Synced to WH-1000XM3 EEPROM via MDR v1 (0x58)</span>
         </div>
       </section>
     </main>
@@ -227,24 +228,24 @@
     <main class="main-grid tab-panel" id="tab-audio">
       <section class="card full-width">
         <div class="card-header">
-          <h2>Windows Audio Routing & Device Controls</h2>
+          <h2 data-i18n="audio_tab_title">Windows Audio Routing & Device Controls</h2>
         </div>
         <div class="settings-grid">
           <div class="setting-item">
             <div class="setting-text">
-              <h3>Stereo A2DP Audio Enforcement (Anti-Hands-Free)</h3>
-              <p>Programmatically sets the high-bitrate Stereo A2DP endpoint as default via Windows Core Audio COM (IPolicyConfig).</p>
+              <h3 data-i18n="a2dp_enforce_title">Stereo A2DP Audio Enforcement (Anti-Hands-Free)</h3>
+              <p data-i18n="a2dp_enforce_desc">Programmatically sets the high-bitrate Stereo A2DP endpoint as default via Windows Core Audio COM (IPolicyConfig).</p>
             </div>
             <button class="btn btn-primary btn-sm" id="btn-fix-audio" data-i18n="enforce_a2dp">Enforce A2DP</button>
           </div>
 
           <div class="setting-item">
             <div class="setting-text">
-              <h3>Auto-Enforce A2DP on (re)connect</h3>
-              <p>Every time the control link rebuilds, switch the Windows default render endpoint back to Stereo A2DP. Turn this off if you prefer to choose endpoints yourself.</p>
+              <h3 data-i18n="auto_enforce_title">Auto-Enforce A2DP on (re)connect</h3>
+              <p data-i18n="auto_enforce_desc">Every time the control link rebuilds, switch the Windows default render endpoint back to Stereo A2DP. Turn this off if you prefer to choose endpoints yourself.</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="enforce-a2dp-toggle" aria-label="Auto-Enforce A2DP on reconnect">
+              <input type="checkbox" id="enforce-a2dp-toggle" data-i18n-aria-label="aria_auto_enforce" aria-label="Auto-Enforce A2DP on reconnect">
               <span class="slider-toggle"></span>
             </label>
           </div>
@@ -252,114 +253,114 @@
           <div class="setting-item">
             <div class="setting-text">
               <h3 data-i18n="autostart_label">Launch XMCompanion on Windows Login</h3>
-              <p>Registers XMCompanion in HKCU\...\CurrentVersion\Run (no administrator privileges required).</p>
+              <p data-i18n="autostart_desc">Registers XMCompanion in HKCU\...\CurrentVersion\Run (no administrator privileges required).</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="autostart-toggle" checked aria-label="Launch XMCompanion on Windows Login">
+              <input type="checkbox" id="autostart-toggle" checked data-i18n-aria-label="aria_autostart" aria-label="Launch XMCompanion on Windows Login">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item cap-row" data-cap="touch">
             <div class="setting-text">
-              <h3>Earcup Touch Sensor Panel</h3>
-              <p>Enable or lock right-earcup touch swipe gestures via MDR opcode 0xD8.</p>
+              <h3 data-i18n="touch_title">Earcup Touch Sensor Panel</h3>
+              <p data-i18n="touch_desc">Enable or lock right-earcup touch swipe gestures via MDR opcode 0xD8.</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="touch-sensor-toggle" checked aria-label="Earcup Touch Sensor Panel Toggle">
+              <input type="checkbox" id="touch-sensor-toggle" checked data-i18n-aria-label="aria_touch" aria-label="Earcup Touch Sensor Panel Toggle">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item cap-row" data-cap="pause_when_removed">
             <div class="setting-text">
-              <h3>Pause When Removed</h3>
-              <p>Wear detection: stop audio when the headphones leave your head (MDR opcode 0xF6).</p>
+              <h3 data-i18n="pause_title">Pause When Removed</h3>
+              <p data-i18n="pause_desc">Wear detection: stop audio when the headphones leave your head (MDR opcode 0xF6).</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="pause-toggle" aria-label="Pause When Removed Toggle">
+              <input type="checkbox" id="pause-toggle" data-i18n-aria-label="aria_pause" aria-label="Pause When Removed Toggle">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item cap-row" data-cap="dsee">
             <div class="setting-text">
-              <h3>DSEE / DSEE HX Upscaling</h3>
-              <p>Restores detail lost in compression when upscaling lossy audio (MDR opcode 0xE6).</p>
+              <h3 data-i18n="dsee_title">DSEE / DSEE HX Upscaling</h3>
+              <p data-i18n="dsee_desc">Restores detail lost in compression when upscaling lossy audio (MDR opcode 0xE6).</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="dsee-toggle" aria-label="DSEE Toggle">
+              <input type="checkbox" id="dsee-toggle" data-i18n-aria-label="aria_dsee" aria-label="DSEE Toggle">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item cap-row" data-cap="bluetooth_quality">
             <div class="setting-text">
-              <h3>Bluetooth Connection Priority</h3>
-              <p>Choose sound quality (LDAC/high bitrate) or a stable connection on congested 2.4 GHz links.</p>
+              <h3 data-i18n="bt_priority_title">Bluetooth Connection Priority</h3>
+              <p data-i18n="bt_priority_desc">Choose sound quality (LDAC/high bitrate) or a stable connection on congested 2.4 GHz links.</p>
             </div>
-            <select class="select-preset" id="bt-quality-select" aria-label="Bluetooth Connection Priority" title="Bluetooth Connection Priority">
-              <option value="quality">Sound quality</option>
-              <option value="stable">Stable connection</option>
+            <select class="select-preset" id="bt-quality-select" data-i18n-aria-label="aria_bt_priority" aria-label="Bluetooth Connection Priority" data-i18n-title="aria_bt_priority" title="Bluetooth Connection Priority">
+              <option value="quality" data-i18n="btq_quality">Sound quality</option>
+              <option value="stable" data-i18n="btq_stable">Stable connection</option>
             </select>
           </div>
 
           <div class="setting-item cap-row" data-cap="speak_to_chat">
             <div class="setting-text">
-              <h3>Speak-to-Chat</h3>
-              <p>Automatic ambient ducking when you start talking (XM4 and newer only).</p>
+              <h3 data-i18n="speak_title">Speak-to-Chat</h3>
+              <p data-i18n="speak_desc">Automatic ambient ducking when you start talking (XM4 and newer only).</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="speak-toggle" aria-label="Speak-to-Chat Toggle">
+              <input type="checkbox" id="speak-toggle" data-i18n-aria-label="aria_speak" aria-label="Speak-to-Chat Toggle">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item cap-row" data-cap="auto_power_off">
             <div class="setting-text">
-              <h3>Auto-Power Off</h3>
-              <p>Turns the headset off after it is taken off and nothing is playing (MDR opcode 0x26 sub 0x05). The WH-1000XM3 answers this as on/off only; there is no minutes timer on this model.</p>
+              <h3 data-i18n="autopower_title">Auto-Power Off</h3>
+              <p data-i18n="autopower_desc">Turns the headset off after it is taken off and nothing is playing (MDR opcode 0x26 sub 0x05). The WH-1000XM3 answers this as on/off only; there is no minutes timer on this model.</p>
             </div>
             <label class="switch">
-              <input type="checkbox" id="auto-off-toggle" aria-label="Auto-Power Off Toggle">
+              <input type="checkbox" id="auto-off-toggle" data-i18n-aria-label="aria_autopower" aria-label="Auto-Power Off Toggle">
               <span class="slider-toggle"></span>
             </label>
           </div>
 
           <div class="setting-item">
             <div class="setting-text">
-              <h3>Headset Power &amp; Re-read</h3>
-              <p>Power off the headset over RFCOMM, or re-read every setting from the device (handshake 00 00 + queries).</p>
+              <h3 data-i18n="power_title">Headset Power &amp; Re-read</h3>
+              <p data-i18n="power_desc">Power off the headset over RFCOMM, or re-read every setting from the device (handshake 00 00 + queries).</p>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button class="btn btn-secondary btn-sm" id="btn-refresh-state">Re-read State</button>
-              <button class="btn btn-secondary btn-sm" id="btn-power-off" style="color: #f87171;">Power Off Headset</button>
+              <button class="btn btn-secondary btn-sm" id="btn-refresh-state" data-i18n="btn_refresh_state">Re-read State</button>
+              <button class="btn btn-secondary btn-sm" id="btn-power-off" data-i18n="btn_power_off" style="color: #f87171;">Power Off Headset</button>
             </div>
           </div>
 
           <div class="setting-item" style="border-top: 1px solid var(--border-subtle); padding-top: 1rem; margin-top: 0.5rem;">
             <div class="setting-text">
-              <h3>Windows Bluetooth & Audio Diagnostics</h3>
-              <p>Directly inspect pairing state (Classic vs Bluetooth LE beacon) and open Windows Settings.</p>
+              <h3 data-i18n="diag_title">Windows Bluetooth & Audio Diagnostics</h3>
+              <p data-i18n="diag_desc">Directly inspect pairing state (Classic vs Bluetooth LE beacon) and open Windows Settings.</p>
               <div id="diag-summary" style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">Status: Checking environment...</div>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button class="btn btn-primary btn-sm" id="btn-tab-pair">Pairing Assistant</button>
-              <button class="btn btn-secondary btn-sm" id="btn-open-bt-settings">Bluetooth Settings</button>
-              <button class="btn btn-secondary btn-sm" id="btn-open-sound-settings">Sound Settings</button>
-              <button class="btn btn-secondary btn-sm" id="btn-run-diag">Run Diagnostic</button>
+              <button class="btn btn-primary btn-sm" id="btn-tab-pair" data-i18n="btn_pairing_assistant">Pairing Assistant</button>
+              <button class="btn btn-secondary btn-sm" id="btn-open-bt-settings" data-i18n="btn_bt_settings">Bluetooth Settings</button>
+              <button class="btn btn-secondary btn-sm" id="btn-open-sound-settings" data-i18n="btn_sound_settings">Sound Settings</button>
+              <button class="btn btn-secondary btn-sm" id="btn-run-diag" data-i18n="btn_run_diag">Run Diagnostic</button>
             </div>
           </div>
 
           <div class="setting-item" style="border-top: 1px solid var(--border-subtle); padding-top: 1rem; margin-top: 0.5rem;">
             <div class="setting-text">
-              <h3>Maintenance & Guided Tools</h3>
-              <p>Re-launch the setup onboarding wizard, run terminal diagnostic probe, or cleanly uninstall XMCompanion.</p>
+              <h3 data-i18n="maint_title">Maintenance & Guided Tools</h3>
+              <p data-i18n="maint_desc">Re-launch the setup onboarding wizard, run terminal diagnostic probe, or cleanly uninstall XMCompanion.</p>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button class="btn btn-secondary btn-sm" id="btn-reopen-wizard" title="Re-run the first-run onboarding wizard">Re-run Wizard</button>
-              <button class="btn btn-secondary btn-sm" id="btn-run-probe" title="Run diagnostic hardware probe in console">Run Probe</button>
-              <button class="btn btn-secondary btn-sm" id="btn-uninstall-app" style="color: #f87171;" title="Cleanly uninstall XMCompanion">Uninstall</button>
+              <button class="btn btn-secondary btn-sm" id="btn-reopen-wizard" data-i18n="btn_reopen_wizard" data-i18n-title="title_reopen_wizard" title="Re-run the first-run onboarding wizard">Re-run Wizard</button>
+              <button class="btn btn-secondary btn-sm" id="btn-run-probe" data-i18n="btn_run_probe" data-i18n-title="title_run_probe" title="Run diagnostic hardware probe in console">Run Probe</button>
+              <button class="btn btn-secondary btn-sm" id="btn-uninstall-app" data-i18n="btn_uninstall" style="color: #f87171;" data-i18n-title="title_uninstall" title="Cleanly uninstall XMCompanion">Uninstall</button>
             </div>
           </div>
         </div>
@@ -370,46 +371,46 @@
     <main class="main-grid tab-panel" id="tab-arch">
       <section class="card">
         <div class="card-header">
-          <h2>Crate Isolation & Multi-Agent Architecture</h2>
+          <h2 data-i18n="arch_title">Crate Isolation & Multi-Agent Architecture</h2>
         </div>
         <div class="arch-list">
           <div class="arch-item">
             <span class="arch-badge">xmcompanion-core</span>
-            <p>Pure Rust MDR v1/v2 packet framer (0x3E..0x3C byte stuffing), 8-bit checksum, NC/ASM (0x68) & EQ (0x58) codecs. <code>#![forbid(unsafe_code)]</code>, 0 OS deps.</p>
+            <p data-i18n-html="arch_core">Pure Rust MDR v1/v2 packet framer (0x3E..0x3C byte stuffing), 8-bit checksum, NC/ASM (0x68) & EQ (0x58) codecs. <code>#![forbid(unsafe_code)]</code>, 0 OS deps.</p>
           </div>
           <div class="arch-item">
             <span class="arch-badge">xmcompanion-windows</span>
-            <p>WinRT <code>RfcommDeviceService</code> + <code>StreamSocket</code> transport, Core Audio <code>IMMDeviceEnumerator</code> & <code>IPolicyConfig</code> A2DP routing.</p>
+            <p data-i18n-html="arch_windows">WinRT <code>RfcommDeviceService</code> + <code>StreamSocket</code> transport, Core Audio <code>IMMDeviceEnumerator</code> & <code>IPolicyConfig</code> A2DP routing.</p>
           </div>
           <div class="arch-item">
             <span class="arch-badge">xmcompanion-app</span>
-            <p>Tauri v2 desktop companion, system tray quick menu, profile manager, and live wire inspector.</p>
+            <p data-i18n-html="arch_app">Tauri v2 desktop companion, system tray quick menu, profile manager, and live wire inspector.</p>
           </div>
           <div class="arch-item">
             <span class="arch-badge">xmcompanion-cli</span>
-            <p>Headless diagnostic probe (<code>xmcompanion-cli.exe probe</code>) for empirical hardware verification.</p>
+            <p data-i18n-html="arch_cli">Headless diagnostic probe (<code>xmcompanion-cli.exe probe</code>) for empirical hardware verification.</p>
           </div>
         </div>
       </section>
 
       <section class="card">
         <div class="card-header">
-          <h2>Live MDR v1 RFCOMM Wire Packet Inspector</h2>
+          <h2 data-i18n="wire_title">Live MDR v1 RFCOMM Wire Packet Inspector</h2>
         </div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem;" data-i18n-html="wire_intro">
           Every slider or mode change encodes a byte-stuffed Sony MDR v1 frame (<code>0x3E [TYPE SEQ LEN4 PAYLOAD CHK] 0x3C</code>):
         </p>
         <div class="wire-console" id="wire-console">
-          3E 0C 00 00 00 00 08 68 02 01 01 02 01 00 00 8B 3C
+          3E 0C 01 00 00 00 08 68 02 01 01 02 01 00 00 8C 3C
         </div>
         <div class="card-header" style="margin-top: 1.25rem;">
-          <h2>Performance & Safety Budgets</h2>
+          <h2 data-i18n="budgets_title">Performance & Safety Budgets</h2>
         </div>
         <div class="budget-table">
-          <div class="budget-row"><span>Idle CPU Usage</span><strong class="text-gold">0.0% (Event-Driven)</strong></div>
-          <div class="budget-row"><span>Idle RAM Working Set</span><strong class="text-gold">~22 MB (Budget ≤ 35 MB)</strong></div>
-          <div class="budget-row"><span>Command Debounce / Latency</span><strong class="text-gold">75 ms / &lt; 1 ms Core</strong></div>
-          <div class="budget-row"><span>Privileges Required</span><strong class="text-gold">User-Space (asInvoker)</strong></div>
+          <div class="budget-row"><span data-i18n="budget_cpu_label">Idle CPU Usage</span><strong class="text-gold" data-i18n="budget_cpu_val">0.0% (Event-Driven)</strong></div>
+          <div class="budget-row"><span data-i18n="budget_ram_label">Idle RAM Working Set</span><strong class="text-gold" data-i18n="budget_ram_val">~22 MB (Budget ≤ 35 MB)</strong></div>
+          <div class="budget-row"><span data-i18n="budget_debounce_label">Command Debounce / Latency</span><strong class="text-gold" data-i18n="budget_debounce_val">75 ms / &lt; 1 ms Core</strong></div>
+          <div class="budget-row"><span data-i18n="budget_priv_label">Privileges Required</span><strong class="text-gold" data-i18n="budget_priv_val">User-Space (asInvoker)</strong></div>
         </div>
       </section>
     </main>
@@ -418,38 +419,38 @@
     <div class="modal-backdrop" id="onboarding-modal" style="display: none;">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>Welcome to XMCompanion 🎧</h2>
-          <span class="ver-badge">Guided Setup</span>
-          <button class="btn-close" id="btn-close-wizard" aria-label="Close Setup Guide" title="Close Setup Guide">&times;</button>
+          <h2 data-i18n="wizard_title">Welcome to XMCompanion 🎧</h2>
+          <span class="ver-badge" data-i18n="wizard_badge">Guided Setup</span>
+          <button class="btn-close" id="btn-close-wizard" data-i18n-aria-label="close_setup_guide" aria-label="Close Setup Guide" data-i18n-title="close_setup_guide" title="Close Setup Guide">&times;</button>
         </div>
-        <p class="modal-intro">
+        <p class="modal-intro" data-i18n="wizard_intro">
           XMCompanion brings native Noise Canceling, 6-Band Hardware EQ, and Anti-Hands-Free audio routing to your Sony WH-1000XM headphones on Windows 10/11.
         </p>
         <div class="wizard-steps">
           <div class="wizard-step">
             <div class="step-num">1</div>
             <div>
-              <h4>Pair in Windows Bluetooth Settings</h4>
-              <p>Ensure your WH-1000XM headphone is paired with Windows. XMCompanion automatically discovers its MDR RFCOMM channel (UUID <code>96CC203E-...</code>).</p>
+              <h4 data-i18n="wizard_step1_title">Pair in Windows Bluetooth Settings</h4>
+              <p data-i18n-html="wizard_step1_desc">Ensure your WH-1000XM headphone is paired with Windows. XMCompanion automatically discovers its MDR RFCOMM channel (UUID <code>96CC203E-...</code>).</p>
             </div>
           </div>
           <div class="wizard-step">
             <div class="step-num">2</div>
             <div>
-              <h4>Automatic Stereo A2DP Protection</h4>
-              <p>Whenever your headphones connect, XMCompanion prevents Windows from degrading audio into muffled Hands-Free telephony mode.</p>
+              <h4 data-i18n="wizard_step2_title">Automatic Stereo A2DP Protection</h4>
+              <p data-i18n="wizard_step2_desc">Whenever your headphones connect, XMCompanion prevents Windows from degrading audio into muffled Hands-Free telephony mode.</p>
             </div>
           </div>
           <div class="wizard-step">
             <div class="step-num">3</div>
             <div>
-              <h4>System Tray & 1-Click Profiles</h4>
-              <p>Closing the window minimizes XMCompanion to the Windows System Tray so you can switch acoustic profiles anytime with one click.</p>
+              <h4 data-i18n="wizard_step3_title">System Tray & 1-Click Profiles</h4>
+              <p data-i18n="wizard_step3_desc">Closing the window minimizes XMCompanion to the Windows System Tray so you can switch acoustic profiles anytime with one click.</p>
             </div>
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn btn-primary" id="btn-finish-onboarding">Get Started & Scan Headphones</button>
+          <button class="btn btn-primary" id="btn-finish-onboarding" data-i18n="btn_finish_onboarding">Get Started & Scan Headphones</button>
         </div>
       </div>
     </div>
@@ -458,11 +459,11 @@
     <div class="modal-backdrop" id="modal-pairing-assistant" style="display: none;">
       <div class="modal-card" style="max-width: 580px;">
         <div class="modal-header">
-          <h2>Pair Sony Headphones with Windows</h2>
-          <span class="ver-badge">Pairing Assistant</span>
-          <button class="btn-close" id="btn-close-pairing" aria-label="Close Pairing Assistant" title="Close Pairing Assistant">&times;</button>
+          <h2 data-i18n="pairing_title">Pair Sony Headphones with Windows</h2>
+          <span class="ver-badge" data-i18n="btn_pairing_assistant">Pairing Assistant</span>
+          <button class="btn-close" id="btn-close-pairing" data-i18n-aria-label="close_pairing_assistant" aria-label="Close Pairing Assistant" data-i18n-title="close_pairing_assistant" title="Close Pairing Assistant">&times;</button>
         </div>
-        <p class="modal-intro">
+        <p class="modal-intro" data-i18n="pairing_intro">
           Follow these 3 steps to pair your headphones for high-resolution Stereo Audio and XMCompanion companion controls.
         </p>
 
@@ -470,21 +471,21 @@
           <div class="wizard-step" id="pairing-step-1">
             <div class="step-num">1</div>
             <div>
-              <h4>Put Headphones into Bluetooth Pairing Mode</h4>
-              <p>Turn the headphones <strong>OFF</strong>. Then press and hold the <strong>Power</strong> button for <strong>7 seconds</strong> until you hear <em>"Bluetooth pairing"</em> and the blue indicator LED flashes rapidly in pairs.</p>
+              <h4 data-i18n="pairing_step1_title">Put Headphones into Bluetooth Pairing Mode</h4>
+              <p data-i18n-html="pairing_step1_desc">Turn the headphones <strong>OFF</strong>. Then press and hold the <strong>Power</strong> button for <strong>7 seconds</strong> until you hear <em>"Bluetooth pairing"</em> and the blue indicator LED flashes rapidly in pairs.</p>
             </div>
           </div>
 
           <div class="wizard-step" id="pairing-step-2">
             <div class="step-num">2</div>
             <div>
-              <h4>Launch Windows Bluetooth Pairing</h4>
-              <p>Click below to open the native Windows pairing dialog:</p>
+              <h4 data-i18n="pairing_step2_title">Launch Windows Bluetooth Pairing</h4>
+              <p data-i18n="pairing_step2_desc">Click below to open the native Windows pairing dialog:</p>
               <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
-                <button class="btn btn-primary btn-sm" id="btn-launch-device-wizard">Launch Windows Pairing Wizard</button>
-                <button class="btn btn-secondary btn-sm" id="btn-launch-add-device">Open Windows Add Device</button>
+                <button class="btn btn-primary btn-sm" id="btn-launch-device-wizard" data-i18n="btn_launch_device_wizard">Launch Windows Pairing Wizard</button>
+                <button class="btn btn-secondary btn-sm" id="btn-launch-add-device" data-i18n="btn_launch_add_device">Open Windows Add Device</button>
               </div>
-              <div class="warning-callout" style="background: rgba(245, 158, 11, 0.12); border-left: 3px solid #f59e0b; padding: 0.6rem 0.8rem; margin-top: 0.6rem; border-radius: 4px; font-size: 0.82rem; color: #fbbf24;">
+              <div class="warning-callout" data-i18n-html="pairing_warning" style="background: rgba(245, 158, 11, 0.12); border-left: 3px solid #f59e0b; padding: 0.6rem 0.8rem; margin-top: 0.6rem; border-radius: 4px; font-size: 0.82rem; color: #fbbf24;">
                 <strong>⚠️ CRITICAL:</strong> In the device list, select <strong>WH-1000XM3</strong> with the <strong>Headphone icon</strong>. Do <em>NOT</em> select <em>LE_WH-1000XM3</em> (the LE prefix is beacon-only with no sound).
               </div>
             </div>
@@ -493,7 +494,7 @@
           <div class="wizard-step" id="pairing-step-3">
             <div class="step-num">3</div>
             <div>
-              <h4>Automatic Detection & Link</h4>
+              <h4 data-i18n="pairing_step3_title">Automatic Detection & Link</h4>
               <p id="pairing-status-text">XMCompanion is actively scanning for your headphones...</p>
               <div class="pairing-live-indicator" id="pairing-live-indicator" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; font-size: 0.85rem; color: var(--accent-gold);">
                 <span class="status-dot standby" id="pairing-live-dot"></span> <span id="pairing-live-desc">Searching for paired Classic Bluetooth device...</span>
@@ -503,16 +504,16 @@
         </div>
 
         <div class="modal-actions" style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-          <button class="btn btn-secondary btn-sm" id="btn-pairing-open-settings">Open Bluetooth Settings</button>
-          <button class="btn btn-primary" id="btn-finish-pairing">Done</button>
+          <button class="btn btn-secondary btn-sm" id="btn-pairing-open-settings" data-i18n="btn_pairing_open_settings">Open Bluetooth Settings</button>
+          <button class="btn btn-primary" id="btn-finish-pairing" data-i18n="btn_finish_pairing">Done</button>
         </div>
       </div>
     </div>
 
     <!-- Footer -->
     <footer class="app-footer">
-      <span>XMCompanion <span id="ver-footer"></span> • System Tray Active</span>
-      <span class="status-fine" id="status-fine">MDR v1 Wire Framing Ready • 0% Idle CPU</span>
+      <span>XMCompanion <span id="ver-footer"></span> • <span data-i18n="footer_tray">System Tray Active</span></span>
+      <span class="status-fine" id="status-fine" data-i18n="status_fine">MDR v1 Wire Framing Ready • 0% Idle CPU</span>
       <span class="update-status" id="update-status"></span>
     </footer>
   </div>

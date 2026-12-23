@@ -154,7 +154,177 @@ const I18N = {
     update_checking: "Checking for updates...",
     update_up_to_date: "Up to date",
     update_available: "New version available:",
-    update_error: "Could not check for updates"
+    update_error: "Could not check for updates",
+    arch_title: "Crate Isolation & Multi-Agent Architecture",
+    arch_core: "Pure Rust MDR v1/v2 packet framer (0x3E..0x3C byte stuffing), 8-bit checksum, NC/ASM (0x68) & EQ (0x58) codecs. <code>#![forbid(unsafe_code)]</code>, 0 OS deps.",
+    arch_windows: "WinRT <code>RfcommDeviceService</code> + <code>StreamSocket</code> transport, Core Audio <code>IMMDeviceEnumerator</code> & <code>IPolicyConfig</code> A2DP routing.",
+    arch_app: "Tauri v2 desktop companion, system tray quick menu, profile manager, and live wire inspector.",
+    arch_cli: "Headless diagnostic probe (<code>xmcompanion-cli.exe probe</code>) for empirical hardware verification.",
+    wire_title: "Live MDR v1 RFCOMM Wire Packet Inspector",
+    wire_intro: "Every slider or mode change encodes a byte-stuffed Sony MDR v1 frame (<code>0x3E [TYPE SEQ LEN4 PAYLOAD CHK] 0x3C</code>):",
+    budgets_title: "Performance & Safety Budgets",
+    budget_cpu_label: "Idle CPU Usage",
+    budget_cpu_val: "0.0% (Event-Driven)",
+    budget_ram_label: "Idle RAM Working Set",
+    budget_ram_val: "~22 MB (Budget ≤ 35 MB)",
+    budget_debounce_label: "Command Debounce / Latency",
+    budget_debounce_val: "75 ms / < 1 ms Core",
+    budget_priv_label: "Privileges Required",
+    budget_priv_val: "User-Space (asInvoker)",
+    title_ui_language: "UI Language",
+    btn_pair_headphones: "Pair Headphones",
+    title_open_pairing: "Open Guided Headphone Pairing Assistant",
+    btn_wizard: "Wizard",
+    title_open_setup_guide: "Open Setup Guide",
+    title_refresh_bt: "Refresh Bluetooth link",
+    title_check_updates: "Check for a new version",
+    profile_focus: "Focus (ANC + Excited)",
+    profile_office: "Office / Calls (Ambient + Vocal)",
+    profile_cinema: "Cinema / Bass Boost",
+    profile_reference: "Reference (Flat + ANC Off)",
+    btn_pairing_assistant: "Pairing Assistant",
+    btn_open_bt_settings: "Open Windows Bluetooth Settings",
+    btn_open_sound_settings: "Open Sound Settings",
+    btn_rescan_bt: "Re-Scan Bluetooth",
+    tick_min: "Min (1)",
+    tick_balanced: "Balanced (10)",
+    tick_max: "Max Transparency (20)",
+    aria_ambient_slider: "Ambient Sound Level Slider",
+    title_ambient_slider: "Ambient Sound Level (1-20)",
+    aria_eq_preset: "Equalizer Sound Preset",
+    title_eq_preset: "Select Equalizer Sound Preset",
+    preset_off: "Flat / Off",
+    preset_excited: "Excited",
+    preset_bright: "Bright",
+    preset_mellow: "Mellow",
+    preset_relaxed: "Relaxed",
+    preset_vocal: "Vocal",
+    preset_treble_boost: "Treble Boost",
+    preset_bass_boost: "Bass Boost",
+    preset_speech: "Speech",
+    preset_manual: "Manual (edited bands)",
+    preset_custom1: "Custom 1",
+    preset_custom2: "Custom 2",
+    band_bass: "Bass",
+    aria_eq_bass: "Equalizer Bass Band",
+    title_eq_bass: "Bass (-10 to +10 dB)",
+    aria_eq_400: "Equalizer 400 Hertz Band",
+    title_eq_400: "400 Hz (-10 to +10 dB)",
+    aria_eq_1k: "Equalizer 1 Kilohertz Band",
+    title_eq_1k: "1 kHz (-10 to +10 dB)",
+    aria_eq_2k5: "Equalizer 2.5 Kilohertz Band",
+    title_eq_2k5: "2.5 kHz (-10 to +10 dB)",
+    aria_eq_6k3: "Equalizer 6.3 Kilohertz Band",
+    title_eq_6k3: "6.3 kHz (-10 to +10 dB)",
+    aria_eq_16k: "Equalizer 16 Kilohertz Band",
+    title_eq_16k: "16 kHz (-10 to +10 dB)",
+    sync_badge: "Synced to WH-1000XM3 EEPROM via MDR v1 (0x58)",
+    audio_tab_title: "Windows Audio Routing & Device Controls",
+    a2dp_enforce_title: "Stereo A2DP Audio Enforcement (Anti-Hands-Free)",
+    a2dp_enforce_desc: "Programmatically sets the high-bitrate Stereo A2DP endpoint as default via Windows Core Audio COM (IPolicyConfig).",
+    auto_enforce_title: "Auto-Enforce A2DP on (re)connect",
+    auto_enforce_desc: "Every time the control link rebuilds, switch the Windows default render endpoint back to Stereo A2DP. Turn this off if you prefer to choose endpoints yourself.",
+    aria_auto_enforce: "Auto-Enforce A2DP on reconnect",
+    autostart_desc: "Registers XMCompanion in HKCU\\...\\CurrentVersion\\Run (no administrator privileges required).",
+    aria_autostart: "Launch XMCompanion on Windows Login",
+    touch_title: "Earcup Touch Sensor Panel",
+    touch_desc: "Enable or lock right-earcup touch swipe gestures via MDR opcode 0xD8.",
+    aria_touch: "Earcup Touch Sensor Panel Toggle",
+    pause_title: "Pause When Removed",
+    pause_desc: "Wear detection: stop audio when the headphones leave your head (MDR opcode 0xF6).",
+    aria_pause: "Pause When Removed Toggle",
+    dsee_title: "DSEE / DSEE HX Upscaling",
+    dsee_desc: "Restores detail lost in compression when upscaling lossy audio (MDR opcode 0xE6).",
+    aria_dsee: "DSEE Toggle",
+    bt_priority_title: "Bluetooth Connection Priority",
+    bt_priority_desc: "Choose sound quality (LDAC/high bitrate) or a stable connection on congested 2.4 GHz links.",
+    aria_bt_priority: "Bluetooth Connection Priority",
+    btq_quality: "Sound quality",
+    btq_stable: "Stable connection",
+    speak_title: "Speak-to-Chat",
+    speak_desc: "Automatic ambient ducking when you start talking (XM4 and newer only).",
+    aria_speak: "Speak-to-Chat Toggle",
+    autopower_title: "Auto-Power Off",
+    autopower_desc: "Turns the headset off after it is taken off and nothing is playing (MDR opcode 0x26 sub 0x05). The WH-1000XM3 answers this as on/off only; there is no minutes timer on this model.",
+    aria_autopower: "Auto-Power Off Toggle",
+    power_title: "Headset Power & Re-read",
+    power_desc: "Power off the headset over RFCOMM, or re-read every setting from the device (handshake 00 00 + queries).",
+    btn_refresh_state: "Re-read State",
+    btn_power_off: "Power Off Headset",
+    diag_title: "Windows Bluetooth & Audio Diagnostics",
+    diag_desc: "Directly inspect pairing state (Classic vs Bluetooth LE beacon) and open Windows Settings.",
+    btn_bt_settings: "Bluetooth Settings",
+    btn_sound_settings: "Sound Settings",
+    btn_run_diag: "Run Diagnostic",
+    maint_title: "Maintenance & Guided Tools",
+    maint_desc: "Re-launch the setup onboarding wizard, run terminal diagnostic probe, or cleanly uninstall XMCompanion.",
+    btn_reopen_wizard: "Re-run Wizard",
+    title_reopen_wizard: "Re-run the first-run onboarding wizard",
+    btn_run_probe: "Run Probe",
+    title_run_probe: "Run diagnostic hardware probe in console",
+    btn_uninstall: "Uninstall",
+    title_uninstall: "Cleanly uninstall XMCompanion",
+    wizard_title: "Welcome to XMCompanion 🎧",
+    wizard_badge: "Guided Setup",
+    close_setup_guide: "Close Setup Guide",
+    wizard_intro: "XMCompanion brings native Noise Canceling, 6-Band Hardware EQ, and Anti-Hands-Free audio routing to your Sony WH-1000XM headphones on Windows 10/11.",
+    wizard_step1_title: "Pair in Windows Bluetooth Settings",
+    wizard_step1_desc: "Ensure your WH-1000XM headphone is paired with Windows. XMCompanion automatically discovers its MDR RFCOMM channel (UUID <code>96CC203E-...</code>).",
+    wizard_step2_title: "Automatic Stereo A2DP Protection",
+    wizard_step2_desc: "Whenever your headphones connect, XMCompanion prevents Windows from degrading audio into muffled Hands-Free telephony mode.",
+    wizard_step3_title: "System Tray & 1-Click Profiles",
+    wizard_step3_desc: "Closing the window minimizes XMCompanion to the Windows System Tray so you can switch acoustic profiles anytime with one click.",
+    btn_finish_onboarding: "Get Started & Scan Headphones",
+    pairing_title: "Pair Sony Headphones with Windows",
+    close_pairing_assistant: "Close Pairing Assistant",
+    pairing_intro: "Follow these 3 steps to pair your headphones for high-resolution Stereo Audio and XMCompanion companion controls.",
+    pairing_step1_title: "Put Headphones into Bluetooth Pairing Mode",
+    pairing_step1_desc: "Turn the headphones <strong>OFF</strong>. Then press and hold the <strong>Power</strong> button for <strong>7 seconds</strong> until you hear <em>\"Bluetooth pairing\"</em> and the blue indicator LED flashes rapidly in pairs.",
+    pairing_step2_title: "Launch Windows Bluetooth Pairing",
+    pairing_step2_desc: "Click below to open the native Windows pairing dialog:",
+    btn_launch_device_wizard: "Launch Windows Pairing Wizard",
+    btn_launch_add_device: "Open Windows Add Device",
+    pairing_warning: "⚠️ CRITICAL: In the device list, select <strong>WH-1000XM3</strong> with the <strong>Headphone icon</strong>. Do <em>NOT</em> select <em>LE_WH-1000XM3</em> (the LE prefix is beacon-only with no sound).",
+    pairing_step3_title: "Automatic Detection & Link",
+    btn_pairing_open_settings: "Open Bluetooth Settings",
+    btn_finish_pairing: "Done",
+    footer_tray: "System Tray Active",
+    status_fine: "MDR v1 Wire Framing Ready • 0% Idle CPU",
+    status_disconnected: "Disconnected",
+    status_scanning: "Scanning...",
+    status_ble_only: "BLE Only (Audio Disconnected)",
+    battery_le_beacon: "LE Beacon Paired • Audio Not Connected",
+    battery_no_audio: "No Sony Audio Device Active",
+    battery_a2dp_active: "Bluetooth Stereo A2DP • Active",
+    battery_charging: "Charging",
+    battery_label: "Battery",
+    battery_no_reply: "No battery reply from this model",
+    lbl_level: "Level",
+    word_detected: "Detected",
+    banner_le_body: "Windows is paired to the Bluetooth Low Energy beacon only. In this mode, no audio is played and Sony MDR headphone controls cannot connect.",
+    banner_disconnected_title: "Sony Headphones Disconnected",
+    banner_no_audio_body: "No active Sony Bluetooth audio connection found.",
+    notice_prefix: "Notice:",
+    status_prefix: "Status:",
+    connected_colon: "Connected:",
+    diag_channel_live: "Control channel live",
+    diag_audio_endpoints: "audio endpoints",
+    word_active: "active",
+    word_idle: "idle",
+    btn_routing: "Routing...",
+    btn_enforced_a2dp: "Enforced A2DP ✓",
+    btn_reading: "Reading...",
+    pairing_success: "Success! Connected to",
+    pairing_done_status: "Your headphones are paired, connected, and active in Windows!",
+    pairing_found_le: "Found 'LE_WH-1000XM3'. Waiting for 'WH-1000XM3' Audio...",
+    pairing_scanning: "Scanning for discoverable WH-1000XM3...",
+    step_le_1: "Turn headphones off.",
+    step_le_2: "Hold Power button for 7 seconds until you hear 'Bluetooth pairing'.",
+    step_le_3: "Open Windows Settings and pair 'WH-1000XM3' (headphone icon, NOT LE_).",
+    step_disc_1: "Ensure headphones are powered on and within Bluetooth range.",
+    step_disc_2: "If not paired yet, put headphones in pairing mode (hold Power for 7s).",
+    step_disc_3: "Pair in Windows Settings > Bluetooth & devices.",
+    step_rescan: "Click 'Re-Scan Bluetooth'.",
   },
   it: {
     subtitle: "Assistente Desktop Sony WH-1000XM & serie WF",
@@ -209,7 +379,402 @@ const I18N = {
     update_checking: "Controllo aggiornamenti...",
     update_up_to_date: "Aggiornato",
     update_available: "Nuova versione disponibile:",
-    update_error: "Controllo aggiornamenti non riuscito"
+    update_error: "Controllo aggiornamenti non riuscito",
+    arch_title: "Isolamento delle Crate & Architettura Multi-Agente",
+    arch_core: "Framer di pacchetti MDR v1/v2 in Rust puro (byte stuffing 0x3E..0x3C), checksum a 8 bit, codec NC/ASM (0x68) ed EQ (0x58). <code>#![forbid(unsafe_code)]</code>, 0 dipendenze dal SO.",
+    arch_windows: "Trasporto WinRT <code>RfcommDeviceService</code> + <code>StreamSocket</code>, routing A2DP di Core Audio con <code>IMMDeviceEnumerator</code> e <code>IPolicyConfig</code>.",
+    arch_app: "Companion desktop Tauri v2, menu rapido nella barra di sistema, gestione profili e inspector dei wire in tempo reale.",
+    arch_cli: "Sonda di diagnostica senza interfaccia (<code>xmcompanion-cli.exe probe</code>) per la verifica empirica dell'hardware.",
+    wire_title: "Inspector in tempo reale dei pacchetti Wire MDR v1 RFCOMM",
+    wire_intro: "Ogni modifica di slider o modalità codifica un frame Sony MDR v1 con byte stuffing (<code>0x3E [TYPE SEQ LEN4 PAYLOAD CHK] 0x3C</code>):",
+    budgets_title: "Budget di Prestazioni e Sicurezza",
+    budget_cpu_label: "Utilizzo CPU a riposo",
+    budget_cpu_val: "0,0% (guidato da eventi)",
+    budget_ram_label: "Memoria RAM a riposo",
+    budget_ram_val: "~22 MB (budget ≤ 35 MB)",
+    budget_debounce_label: "Debounce / latenza dei comandi",
+    budget_debounce_val: "75 ms / < 1 ms Core",
+    budget_priv_label: "Privilegi richiesti",
+    budget_priv_val: "Spazio utente (asInvoker)",
+    title_ui_language: "Lingua UI",
+    btn_pair_headphones: "Aggiungi cuffie",
+    title_open_pairing: "Apri l'assistente per agganciare le cuffie",
+    btn_wizard: "Procedura guidata",
+    title_open_setup_guide: "Apri la guida di configurazione",
+    title_refresh_bt: "Aggiorna il link Bluetooth",
+    title_check_updates: "Controlla se è disponibile una nuova versione",
+    profile_focus: "Focus (ANC + Eccitato)",
+    profile_office: "Ufficio / Chiamate (Ambiente + Vocale)",
+    profile_cinema: "Cinema / Rinforzo bassi",
+    profile_reference: "Riferimento (Piatto + ANC off)",
+    btn_pairing_assistant: "Assistente di abbinamento",
+    btn_open_bt_settings: "Apri le impostazioni Bluetooth di Windows",
+    btn_open_sound_settings: "Apri le impostazioni audio",
+    btn_rescan_bt: "Ri-scan Bluetooth",
+    tick_min: "Min (1)",
+    tick_balanced: "Bilanciato (10)",
+    tick_max: "Massima trasparenza (20)",
+    aria_ambient_slider: "Cursor del livello del suono ambiente",
+    title_ambient_slider: "Livello suono ambiente (1-20)",
+    aria_eq_preset: "Profilo sonoro equalizzatore",
+    title_eq_preset: "Seleziona il profilo sonoro equalizzatore",
+    preset_off: "Piatto / Disattivato",
+    preset_excited: "Eccitato",
+    preset_bright: "Luminoso",
+    preset_mellow: "Morbido",
+    preset_relaxed: "Rilassante",
+    preset_vocal: "Vocale",
+    preset_treble_boost: "Rinforzo alti",
+    preset_bass_boost: "Rinforzo bassi",
+    preset_speech: "Voce",
+    preset_manual: "Manuale (bande modificate)",
+    preset_custom1: "Personalizzato 1",
+    preset_custom2: "Personalizzato 2",
+    band_bass: "Bassi",
+    aria_eq_bass: "Banda bassi equalizzatore",
+    title_eq_bass: "Bassi (-10 e +10 dB)",
+    aria_eq_400: "Banda 400 hertz equalizzatore",
+    title_eq_400: "400 Hz (-10 e +10 dB)",
+    aria_eq_1k: "Banda 1 kilohertz equalizzatore",
+    title_eq_1k: "1 kHz (-10 e +10 dB)",
+    aria_eq_2k5: "Banda 2,5 kilohertz equalizzatore",
+    title_eq_2k5: "2,5 kHz (-10 e +10 dB)",
+    aria_eq_6k3: "Banda 6,3 kilohertz equalizzatore",
+    title_eq_6k3: "6,3 kHz (-10 e +10 dB)",
+    aria_eq_16k: "Banda 16 kilohertz equalizzatore",
+    title_eq_16k: "16 kHz (-10 e +10 dB)",
+    sync_badge: "Sincronizzato con l'EEPROM del WH-1000XM3 via MDR v1 (0x58)",
+    audio_tab_title: "Routing audio di Windows e controlli del dispositivo",
+    a2dp_enforce_title: "Imposizione audio Stereo A2DP (Anti-Hands-Free)",
+    a2dp_enforce_desc: "Imposta programmaticamente l'endpoint Stereo A2DP ad alto bitrate come predefinito via COM Core Audio di Windows (IPolicyConfig).",
+    auto_enforce_title: "Imposizione automatica A2DP alla (ri)connessione",
+    auto_enforce_desc: "Ogni volta che il link di controllo si ricostruisce, riporta l'endpoint di render predefinito di Windows su Stereo A2DP. Disattivalo se preferisci scegliere tu gli endpoint.",
+    aria_auto_enforce: "Imposizione automatica A2DP alla riconnessione",
+    autostart_desc: "Registra XMCompanion in HKCU\\...\\CurrentVersion\\Run (non richiede privilegi di amministratore).",
+    aria_autostart: "Avvia XMCompanion all'accesso di Windows",
+    touch_title: "Pannello sensoriale touch del padiglione",
+    touch_desc: "Attiva o blocca i gesti di scorrimento touch del padiglione destro tramite opcode MDR 0xD8.",
+    aria_touch: "Attivazione del pannello touch del padiglione",
+    pause_title: "Pausa quando le togli",
+    pause_desc: "Rilevamento indossazione: interrompi l'audio quando le cuffie lasciano la testa (opcode MDR 0xF6).",
+    aria_pause: "Attivazione pausa quando le togli",
+    dsee_title: "Reescalado DSEE / DSEE HX",
+    dsee_desc: "Recupera i dettagli persi nella compressione durante il reescalado dell'audio con perdita (opcode MDR 0xE6).",
+    aria_dsee: "Attivazione DSEE",
+    bt_priority_title: "Priorità di connessione Bluetooth",
+    bt_priority_desc: "Scegli la qualità audio (LDAC/bitrate elevato) o una connessione stabile su link 2,4 GHz congestionati.",
+    aria_bt_priority: "Priorità di connessione Bluetooth",
+    btq_quality: "Qualità audio",
+    btq_stable: "Connessione stabile",
+    speak_title: "Speak-to-Chat",
+    speak_desc: "Abbassamento automatico dell'ambiente quando inizi a parlare (solo XM4 e successivi).",
+    aria_speak: "Attivazione Speak-to-Chat",
+    autopower_title: "Spegnimento automatico",
+    autopower_desc: "Spegne le cuffie dopo averle tolte e senza riproduzione (opcode MDR 0x26 sub 0x05). Il WH-1000XM3 risponde solo come on/off; questo modello non ha un timer a minuti.",
+    aria_autopower: "Attivazione spegnimento automatico",
+    power_title: "Alimentazione delle cuffie e rilettura",
+    power_desc: "Spegni le cuffie via RFCOMM o rilegg ogni impostazione dal dispositivo (handshake 00 00 + query).",
+    btn_refresh_state: "Rileggi stato",
+    btn_power_off: "Spegni cuffie",
+    diag_title: "Diagnostiche Bluetooth e audio di Windows",
+    diag_desc: "Ispeziona direttamente lo stato di abbinamento (Classic vs beacon Bluetooth LE) e apre le impostazioni di Windows.",
+    btn_bt_settings: "Impostazioni Bluetooth",
+    btn_sound_settings: "Impostazioni audio",
+    btn_run_diag: "Esegui diagnostica",
+    maint_title: "Manutenzione e strumenti guidati",
+    maint_desc: "Riavvia la procedura di configurazione, esegui la sonda diagnostica da terminale o disinstalla XMCompanion correttamente.",
+    btn_reopen_wizard: "Riesegui la procedura",
+    title_reopen_wizard: "Riesegui la procedura di primo avvio",
+    btn_run_probe: "Esegui sonda",
+    title_run_probe: "Esegui la sonda diagnostica hardware in console",
+    btn_uninstall: "Disinstalla",
+    title_uninstall: "Disinstalla XMCompanion correttamente",
+    wizard_title: "Benvenuto in XMCompanion 🎧",
+    wizard_badge: "Configurazione guidata",
+    close_setup_guide: "Chiudi la guida di configurazione",
+    wizard_intro: "XMCompanion porta la cancellazione rumore nativa, l'EQ hardware a 6 bande e il routing audio Anti-Hands-Free alle tue cuffie Sony WH-1000XM su Windows 10/11.",
+    wizard_step1_title: "Abbina nelle impostazioni Bluetooth di Windows",
+    wizard_step1_desc: "Assicurati che il WH-1000XM sia abbinalato a Windows. XMCompanion scopre automaticamente il suo canale MDR RFCOMM (UUID <code>96CC203E-...</code>).",
+    wizard_step2_title: "Protezione automatica Stereo A2DP",
+    wizard_step2_desc: "Ogni volta che collegi le cuffie, XMCompanion impedisce a Windows di degradare l'audio in modo telefonia Hands-Free soffocato.",
+    wizard_step3_title: "Barra di sistema e profili a 1 clic",
+    wizard_step3_desc: "Chiudendo la finestra, XMCompanion si riduce alla barra di sistema di Windows così puoi cambiare i profili acustici in qualsiasi momento con un clic.",
+    btn_finish_onboarding: "Inizia e scansiona le cuffie",
+    pairing_title: "Abbina le cuffie Sony con Windows",
+    close_pairing_assistant: "Chiudi l'assistente di abbinamento",
+    pairing_intro: "Segui questi 3 passaggi per abbinalle e ottenere audio stereo ad alta risoluzione e i controlli di XMCompanion.",
+    pairing_step1_title: "Porta le cuffie in modalità di abbinamento Bluetooth",
+    pairing_step1_desc: "Spegni le cuffie. Poi tieni premuto il pulsante <strong>Power</strong> per <strong>7 secondi</strong> finché non senti <em>\"Bluetooth pairing\"</em> e il LED blu lampeggia rapidamente a coppie.",
+    pairing_step2_title: "Avvia l'abbinamento Bluetooth di Windows",
+    pairing_step2_desc: "Fai clic qui sotto per aprire la finestra di abbinamento nativa di Windows:",
+    btn_launch_device_wizard: "Avvia la procedura di abbinamento di Windows",
+    btn_launch_add_device: "Apri «Aggiungi dispositivo» de Windows",
+    pairing_warning: "⚠️ IMPORTANTE: nell'elenco dei dispositivi, seleziona <strong>WH-1000XM3</strong> con l'icona <strong>Cuffie</strong>. NON selezionate <em>LE_WH-1000XM3</em> (il prefisso LE è solo beacon, senza audio).",
+    pairing_step3_title: "Rilevamento e collegamento automatici",
+    btn_pairing_open_settings: "Apri le impostazioni Bluetooth",
+    btn_finish_pairing: "Fatto",
+    footer_tray: "Barra di sistema attiva",
+    status_fine: "Framing MDR v1 pronto • 0% CPU a riposo",
+    status_disconnected: "Disconnesso",
+    status_scanning: "Ricerca...",
+    status_ble_only: "Solo BLE (audio disconnesso)",
+    battery_le_beacon: "Beacon LE abbinato • audio non connesso",
+    battery_no_audio: "Nessun dispositivo audio Sony attivo",
+    battery_a2dp_active: "Bluetooth Stereo A2DP • attivo",
+    battery_charging: "In carica",
+    battery_label: "Batteria",
+    battery_no_reply: "Nessuna risposta della batteria da questo modello",
+    lbl_level: "Livello",
+    word_detected: "Rilevato",
+    banner_le_body: "Windows è abbinato solo al beacon Bluetooth Low Energy. In questa modalità non viene riprodotto audio e i controlli MDR delle cuffie Sony non possono connettersi.",
+    banner_disconnected_title: "Cuffie Sony disconnesse",
+    banner_no_audio_body: "Nessuna connessione audio Bluetooth Sony attiva trovata.",
+    notice_prefix: "Avviso:",
+    status_prefix: "Stato:",
+    connected_colon: "Connesso:",
+    diag_channel_live: "Canale di controllo attivo",
+    diag_audio_endpoints: "endpoint audio",
+    word_active: "attivo",
+    word_idle: "inattivo",
+    btn_routing: "Instradamento...",
+    btn_enforced_a2dp: "A2DP imposto ✓",
+    btn_reading: "Lettura...",
+    pairing_success: "Riuscito! Connesso a",
+    pairing_done_status: "Le cuffie sono abbinate, connesse e attive in Windows!",
+    pairing_found_le: "Trovato 'LE_WH-1000XM3'. In attesa dell'audio 'WH-1000XM3'...",
+    pairing_scanning: "Ricerca di un WH-1000XM3 individuabile...",
+    step_le_1: "Spegni le cuffie.",
+    step_le_2: "Tieni premuto il pulsante Power per 7 secondi finché non senti 'Bluetooth pairing'.",
+    step_le_3: "Apri le impostazioni di Windows e abbina 'WH-1000XM3' (icona cuffie, NON LE_).",
+    step_disc_1: "Assicurati che le cuffie siano accese e nel raggio Bluetooth.",
+    step_disc_2: "Se non sono ancora abbinate, porta le cuffie in modalità di abbinamento (tieni Power per 7s).",
+    step_disc_3: "Abbina in Impostazioni di Windows > Bluetooth e dispositivi.",
+    step_rescan: "Fai clic su 'Ri-scan Bluetooth'.",
+  },
+  es: {
+    subtitle: "Companion de escritorio WH-1000XM3 / XM4 / XM5",
+    tab_dashboard: "Panel & EQ",
+    tab_audio: "Windows & Energía",
+    tab_architecture: "Arquitectura & Wire",
+    status_connected: "Conectado",
+    btn_reconnect: "Reconectar",
+    quick_profiles: "Perfiles de sonido rápidos:",
+    telemetry_title: "Telemetría del dispositivo",
+    anc_title: "Cancelación de ruido & sonido ambiente",
+    mode_nc: "Cancelación de ruido",
+    mode_wind: "Reducción de viento",
+    mode_ambient: "Sonido ambiente",
+    mode_off: "Desactivado",
+    ambient_level: "Nivel de sonido ambiente",
+    voice_focus: "Enfocar la voz (atenua el ruido de fondo)",
+    eq_title: "Ecualizador de hardware",
+    dsee_status: "Reescalado DSEE",
+    dsee_on: "DSEE activado",
+    dsee_off: "DSEE desactivado",
+    dsee_running: "funcionando ahora",
+    dsee_idle: "no se reproduce audio",
+    dsee_other_output: "el audio va a otro dispositivo",
+    clear_bass: "Clear Bass (subgraves DSP)",
+    enforce_a2dp: "Forzar A2DP",
+    autostart_label: "Ejecutar XMCompanion al iniciar sesión en Windows",
+    codec_title: "Códec de audio",
+    btn_updates: "Actualizaciones",
+    codec_no_driver: "El controlador Bluetooth de Windows no expone el códec de audio. Para más detalles del códec y soporte LDAC/aptX, consulta el Alternative A2DP Driver:",
+    codec_not_connected: "No conectado",
+    codec_in_call: "En llamada",
+    device_model_label: "Modelo",
+    device_firmware_label: "Firmware",
+    nc_optimizer_label: "Optimizador NC",
+    nc_optimizer_idle: "inactivo",
+    nc_optimizer_personal: "personal",
+    nc_optimizer_barometric: "barométrico",
+    nc_optimizer_optimizing: "optimizando",
+    nc_optimizer_end: "completado",
+    nc_optimizer_start: "Iniciar calibración",
+    nc_optimizer_cancel: "Cancelar",
+    nc_optimizer_hint: "Ponte los auriculares y no te muevas mientras suenan los tonos.",
+    nc_optimizer_running: "Calibrando - mantén los auriculares puestos y no te muevas.",
+    nc_optimizer_complete: "Optimización completada.",
+    nc_optimizer_unavailable: "Este dispositivo no informa del estado del optimizador.",
+    upscaling_type_hx: "DSEE HX",
+    upscaling_type_dsee: "DSEE",
+    upscaling_type_hx_ai: "DSEE HX AI",
+    upscaling_status_active: "procesando",
+    upscaling_status_idle: "sin procesar",
+    update_checking: "Comprobando actualizaciones...",
+    update_up_to_date: "Todo al día",
+    update_available: "Nueva versión disponible:",
+    update_error: "No se pudieron comprobar las actualizaciones",
+    arch_title: "Aislamiento de crates & arquitectura multiagente",
+    arch_core: "Framer de paquetes MDR v1/v2 en Rust puro (byte stuffing 0x3E..0x3C), checksum de 8 bits, códecs NC/ASM (0x68) y EQ (0x58). <code>#![forbid(unsafe_code)]</code>, 0 deps de SO.",
+    arch_windows: "Transporte WinRT <code>RfcommDeviceService</code> + <code>StreamSocket</code>, enrutado A2DP de Core Audio con <code>IMMDeviceEnumerator</code> e <code>IPolicyConfig</code>.",
+    arch_app: "Companion de escritorio Tauri v2, menú rápido en la bandeja del sistema, gestor de perfiles e inspector de paquetes en vivo.",
+    arch_cli: "Sonda de diagnóstico sin interfaz (<code>xmcompanion-cli.exe probe</code>) para la verificación empírica del hardware.",
+    wire_title: "Inspector en vivo de paquetes wire MDR v1 RFCOMM",
+    wire_intro: "Cada cambio de slider o de modo codifica un frame Sony MDR v1 con byte stuffing (<code>0x3E [TYPE SEQ LEN4 PAYLOAD CHK] 0x3C</code>):",
+    budgets_title: "Presupuestos de rendimiento & seguridad",
+    budget_cpu_label: "Uso de CPU en reposo",
+    budget_cpu_val: "0,0% (guiado por eventos)",
+    budget_ram_label: "Memoria RAM en reposo",
+    budget_ram_val: "~22 MB (presupuesto ≤ 35 MB)",
+    budget_debounce_label: "Debounce / latencia de comandos",
+    budget_debounce_val: "75 ms / < 1 ms Core",
+    budget_priv_label: "Privilegios necesarios",
+    budget_priv_val: "Espacio de usuario (asInvoker)",
+    title_ui_language: "Idioma de la interfaz",
+    btn_pair_headphones: "Emparejar auriculares",
+    title_open_pairing: "Abrir el asistente de emparejamiento guiado",
+    btn_wizard: "Asistente",
+    title_open_setup_guide: "Abrir la guía de configuración",
+    title_refresh_bt: "Actualizar enlace Bluetooth",
+    title_check_updates: "Buscar una nueva versión",
+    profile_focus: "Enfoque (ANC + Animado)",
+    profile_office: "Oficina / Llamadas (Ambiente + Vocal)",
+    profile_cinema: "Cine / Refuerzo de graves",
+    profile_reference: "Referencia (Plano + ANC apagado)",
+    btn_pairing_assistant: "Asistente de emparejamiento",
+    btn_open_bt_settings: "Abrir la configuración de Bluetooth de Windows",
+    btn_open_sound_settings: "Abrir la configuración de sonido",
+    btn_rescan_bt: "Volver a buscar Bluetooth",
+    tick_min: "Mín (1)",
+    tick_balanced: "Equilibrado (10)",
+    tick_max: "Máxima transparencia (20)",
+    aria_ambient_slider: "Control deslizante del nivel de sonido ambiente",
+    title_ambient_slider: "Nivel de sonido ambiente (1-20)",
+    aria_eq_preset: "Preajuste de sonido del ecualizador",
+    title_eq_preset: "Seleccionar preajuste de sonido del ecualizador",
+    preset_off: "Plano / Apagado",
+    preset_excited: "Animado",
+    preset_bright: "Brillante",
+    preset_mellow: "Suave",
+    preset_relaxed: "Relajado",
+    preset_vocal: "Vocal",
+    preset_treble_boost: "Refuerzo de agudos",
+    preset_bass_boost: "Refuerzo de graves",
+    preset_speech: "Voz",
+    preset_manual: "Manual (bandas editadas)",
+    preset_custom1: "Personalizado 1",
+    preset_custom2: "Personalizado 2",
+    band_bass: "Graves",
+    aria_eq_bass: "Banda de graves del ecualizador",
+    title_eq_bass: "Graves (-10 a +10 dB)",
+    aria_eq_400: "Banda de 4 hercios del ecualizador",
+    title_eq_400: "400 Hz (-10 a +10 dB)",
+    aria_eq_1k: "Banda de 1 kiliozios del ecualizador",
+    title_eq_1k: "1 kHz (-10 a +10 dB)",
+    aria_eq_2k5: "Banda de 2,5 kiliozios del ecualizador",
+    title_eq_2k5: "2,5 kHz (-10 a +10 dB)",
+    aria_eq_6k3: "Banda de 6,3 kiliozios del ecualizador",
+    title_eq_6k3: "6,3 kHz (-10 a +10 dB)",
+    aria_eq_16k: "Banda de 16 kiliozios del ecualizador",
+    title_eq_16k: "16 kHz (-10 a +10 dB)",
+    sync_badge: "Sincronizado con la EEPROM del WH-1000XM3 vía MDR v1 (0x58)",
+    audio_tab_title: "Enrutado de audio de Windows y controles del dispositivo",
+    a2dp_enforce_title: "Imposición de audio estéreo A2DP (anti-Hands-Free)",
+    a2dp_enforce_desc: "Establece programáticamente el endpoint estéreo A2DP de alto bitrate como predeterminado vía COM de Core Audio de Windows (IPolicyConfig).",
+    auto_enforce_title: "Imposición automática de A2DP al (re)conectar",
+    auto_enforce_desc: "Cada vez que se reconstruye el enlace de control, devuelve el endpoint de render predeterminado de Windows al estéreo A2DP. Desactívalo si prefieres elegir tú los endpoints.",
+    aria_auto_enforce: "Imposición automática de A2DP al reconectar",
+    autostart_desc: "Registra XMCompanion en HKCU\\...\\CurrentVersion\\Run (no requiere privilegios de administrador).",
+    aria_autostart: "Ejecutar XMCompanion al iniciar sesión en Windows",
+    touch_title: "Panel táctil de la copa",
+    touch_desc: "Activa o bloquea los gestos táctiles de la copa derecha vía opcode MDR 0xD8.",
+    aria_touch: "Alternar panel táctil de la copa",
+    pause_title: "Pausa al quitárselos",
+    pause_desc: "Detección de uso: detén el audio cuando los auriculares se separan de la cabeza (opcode MDR 0xF6).",
+    aria_pause: "Alternar pausa al quitárselos",
+    dsee_title: "Reescalado DSEE / DSEE HX",
+    dsee_desc: "Recupera el detalle perdido en la compresión al reescalar audio con pérdida (opcode MDR 0xE6).",
+    aria_dsee: "Alternar DSEE",
+    bt_priority_title: "Prioridad de conexión Bluetooth",
+    bt_priority_desc: "Elige calidad de sonido (LDAC/bitrate elevado) o una conexión estable en enlaces 2,4 GHz congestionados.",
+    aria_bt_priority: "Prioridad de conexión Bluetooth",
+    btq_quality: "Calidad de sonido",
+    btq_stable: "Conexión estable",
+    speak_title: "Speak-to-Chat",
+    speak_desc: "Atenuación automática del ambiente cuando empiezas a hablar (solo XM4 y posteriores).",
+    aria_speak: "Alternar Speak-to-Chat",
+    autopower_title: "Apagado automático",
+    autopower_desc: "Apaga los auriculares cuando te los quitas y no hay nada reproduciéndose (opcode MDR 0x26 sub 0x05). El WH-1000XM3 responde solo como encendido/apagado; este modelo no tiene temporizador en minutos.",
+    aria_autopower: "Alternar apagado automático",
+    power_title: "Energía de los auriculares y relectura",
+    power_desc: "Apaga los auriculares vía RFCOMM o relee cada ajuste del dispositivo (handshake 00 00 + consultas).",
+    btn_refresh_state: "Releer estado",
+    btn_power_off: "Apagar auriculares",
+    diag_title: "Diagnóstico de Bluetooth y audio de Windows",
+    diag_desc: "Inspecciona directamente el estado de emparejamiento (Classic vs beacon Bluetooth LE) y abre la configuración de Windows.",
+    btn_bt_settings: "Configuración de Bluetooth",
+    btn_sound_settings: "Configuración de sonido",
+    btn_run_diag: "Ejecutar diagnóstico",
+    maint_title: "Mantenimiento y herramientas guiadas",
+    maint_desc: "Vuelve a lanzar el asistente de configuración, ejecuta la sonda de diagnóstico desde la terminal o desinstala XMCompanion limpiamente.",
+    btn_reopen_wizard: "Repetir asistente",
+    title_reopen_wizard: "Repetir el asistente de primer inicio",
+    btn_run_probe: "Ejecutar sonda",
+    title_run_probe: "Ejecutar la sonda de diagnóstico de hardware en la consola",
+    btn_uninstall: "Desinstalar",
+    title_uninstall: "Desinstalar XMCompanion limpiamente",
+    wizard_title: "Te damos la bienvenida a XMCompanion 🎧",
+    wizard_badge: "Configuración guiada",
+    close_setup_guide: "Cerrar la guía de configuración",
+    wizard_intro: "XMCompanion lleva la cancelación de ruido nativa, el ecualizador de hardware de 6 bandas y el enrutado de audio anti-Hands-Free a tus auriculares Sony WH-1000XM en Windows 10/11.",
+    wizard_step1_title: "Empareja en la configuración de Bluetooth de Windows",
+    wizard_step1_desc: "Asegúrate de que el WH-1000XM esté emparejado con Windows. XMCompanion descubre automáticamente su canal MDR RFCOMM (UUID <code>96CC203E-...</code>).",
+    wizard_step2_title: "Protección automática de estéreo A2DP",
+    wizard_step2_desc: "Cada vez que conectes los auriculares, XMCompanion evita que Windows degrade el audio al modo telefonía Hands-Free apagado.",
+    wizard_step3_title: "Bandeja del sistema y perfiles de 1 clic",
+    wizard_step3_desc: "Al cerrar la ventana, XMCompanion se minimiza a la bandeja del sistema de Windows para que cambies los perfiles acústicos en cualquier momento con un clic.",
+    btn_finish_onboarding: "Empezar y buscar auriculares",
+    pairing_title: "Empareja los auriculares Sony con Windows",
+    close_pairing_assistant: "Cerrar el asistente de emparejamiento",
+    pairing_intro: "Sigue estos 3 pasos para emparejarlos y disfrutar del audio estéreo de alta resolución y los controles de XMCompanion.",
+    pairing_step1_title: "Pon los auriculares en modo de emparejamiento Bluetooth",
+    pairing_step1_desc: "Apaga los auriculares. Luego mantén pulsado el botón <strong>Power</strong> durante <strong>7 segundos</strong> hasta que oigas <em>\"Bluetooth pairing\"</em> y el LED azul parpadee rápidamente a pares.",
+    pairing_step2_title: "Lanzar el emparejamiento Bluetooth de Windows",
+    pairing_step2_desc: "Haz clic debajo para abrir el diálogo de emparejamiento nativo de Windows:",
+    btn_launch_device_wizard: "Lanzar el asistente de emparejamiento de Windows",
+    btn_launch_add_device: "Abrir «Añadir un dispositivo» de Windows",
+    pairing_warning: "⚠️ IMPORTANTE: en la lista de dispositivos, selecciona <strong>WH-1000XM3</strong> con el icono de <strong>Auriculares</strong>. NO selecciones <em>LE_WH-1000XM3</em> (el prefijo LE es solo beacon, sin sonido).",
+    pairing_step3_title: "Detección y conexión automáticas",
+    btn_pairing_open_settings: "Abrir la configuración de Bluetooth",
+    btn_finish_pairing: "Hecho",
+    footer_tray: "Bandeja del sistema activa",
+    status_fine: "Framing MDR v1 listo • 0 % de CPU en reposo",
+    status_disconnected: "Desconectado",
+    status_scanning: "Buscando...",
+    status_ble_only: "Solo BLE (audio desconectado)",
+    battery_le_beacon: "Baliza LE emparejada • audio no conectado",
+    battery_no_audio: "Ningún dispositivo de audio Sony activo",
+    battery_a2dp_active: "Bluetooth estéreo A2DP • activo",
+    battery_charging: "Cargando",
+    battery_label: "Batería",
+    battery_no_reply: "Este modelo no responde del nivel de batería",
+    lbl_level: "Nivel",
+    word_detected: "Detectado",
+    banner_le_body: "Windows está emparejado solo con la baliza Bluetooth Low Energy. En este modo no se reproduce audio y los controles MDR de los auriculares Sony no pueden conectarse.",
+    banner_disconnected_title: "Auriculares Sony desconectados",
+    banner_no_audio_body: "No se ha encontrado ninguna conexión de audio Bluetooth Sony activa.",
+    notice_prefix: "Aviso:",
+    status_prefix: "Estado:",
+    connected_colon: "Conectado:",
+    diag_channel_live: "Canal de control activo",
+    diag_audio_endpoints: "endpoints de audio",
+    word_active: "activo",
+    word_idle: "inactivo",
+    btn_routing: "Enrutando...",
+    btn_enforced_a2dp: "A2DP impuesto ✓",
+    btn_reading: "Leyendo...",
+    pairing_success: "¡Éxito! Conectado a",
+    pairing_done_status: "¡Tus auriculares están emparejados, conectados y activos en Windows!",
+    pairing_found_le: "Encontrado 'LE_WH-1000XM3'. Esperando el audio de 'WH-1000XM3'...",
+    pairing_scanning: "Buscando un WH-1000XM3 detectable...",
+    step_le_1: "Apaga los auriculares.",
+    step_le_2: "Mantén pulsado el botón Power durante 7 segundos hasta que oigas 'Bluetooth pairing'.",
+    step_le_3: "Abre la configuración de Windows y empareja 'WH-1000XM3' (icono de auriculares, NO LE_).",
+    step_disc_1: "Asegúrate de que los auriculares estén encendidos y dentro del alcance Bluetooth.",
+    step_disc_2: "Si aún no están emparejados, pon los auriculares en modo de emparejamiento (mantén Power 7s).",
+    step_disc_3: "Empareja en Configuración de Windows > Bluetooth y dispositivos.",
+    step_rescan: "Haz clic en 'Volver a buscar Bluetooth'.",
   }
 };
 
@@ -242,15 +807,12 @@ function debounce(func, delay = 75) {
 }
 
 let txCounter = 0;
-function logMdrWireFrame(opcodeHex = "08", typeHex = "68") {
-  txCounter = (txCounter + 1) & 0xFF;
-  const seqHex = txCounter.toString(16).padStart(2, "0").toUpperCase();
-  const hex = `3E 0C ${seqHex} 00 00 00 ${opcodeHex} ${typeHex} 02 01 01 02 01 00 00 8B 3C`;
-  updateWireConsole({ wire_hex: hex });
-}
 
+// Render the most recent MDR frame returned by the backend. Only genuine device
+// commands reach this path; UI-only events no longer fabricate wire frames.
 function updateWireConsole(res) {
   if (res && res.wire_hex) {
+    txCounter = (txCounter + 1) & 0xFF;
     const el = document.getElementById("wire-console");
     if (el) el.textContent = res.wire_hex;
     const fine = document.getElementById("status-fine");
@@ -274,6 +836,23 @@ function applyLanguage(lang) {
       el.textContent = dict[key];
     }
   });
+  // Some translations contain inline markup (e.g. <code>) and are applied as HTML.
+  // Safe here: the I18N dictionary is developer-controlled static content, never user input.
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-html");
+    if (dict[key]) {
+      el.innerHTML = dict[key];
+    }
+  });
+  // Tooltips and accessibility labels (title / aria-label attributes).
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-title");
+    if (dict[key]) el.title = dict[key];
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-aria-label");
+    if (dict[key]) el.setAttribute("aria-label", dict[key]);
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -292,7 +871,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabPanels = document.querySelectorAll(".tab-panel");
   navTabs.forEach(tab => {
     tab.addEventListener("click", () => {
-      const wasActive = tab.classList.contains("active");
       navTabs.forEach(t => t.classList.remove("active"));
       tabPanels.forEach(p => p.classList.remove("active"));
       tab.classList.add("active");
@@ -303,7 +881,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       tab.style.opacity = "0.75";
       setTimeout(() => { tab.style.opacity = "1"; }, 80);
-      logMdrWireFrame("03", wasActive ? "AA" : "01");
     });
   });
 
@@ -313,7 +890,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const lang = e.target.value;
     applyLanguage(lang);
     invoke("set_language", { lang }).catch(console.error);
-    logMdrWireFrame("01", "20");
   });
 
   // Onboarding Modal
@@ -325,7 +901,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (openWizardBtn && onboardingModal) {
     openWizardBtn.addEventListener("click", () => {
       onboardingModal.style.display = "flex";
-      logMdrWireFrame("02", "4A");
     });
   }
 
@@ -395,7 +970,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ambientGroup.style.pointerEvents = "auto";
       if (level) {
         ambientSlider.value = level;
-        ambientVal.textContent = `Level ${level}`;
+        ambientVal.textContent = `${t("lbl_level")} ${level}`;
       }
       if (typeof voiceFocus === "boolean") {
         voiceFocusCheck.checked = voiceFocus;
@@ -419,7 +994,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   ambientSlider.addEventListener("input", (e) => {
     const val = e.target.value;
-    ambientVal.textContent = `Level ${val}`;
+    ambientVal.textContent = `${t("lbl_level")} ${val}`;
     debounceSendAncUpdate();
   });
 
@@ -542,18 +1117,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lastStateStatus === "Connected") {
       if (connectionBanner) connectionBanner.style.display = "none";
       statusDot.className = "status-dot connected";
-      connectionText.textContent = "Connected";
+      connectionText.textContent = t("status_connected");
       if (diagSummary) {
-        diagSummary.textContent = `Control channel live (${diag.audio_endpoints_count || 0} audio endpoints, Hands-Free ${diag.hands_free_active ? "active" : "idle"})`;
+        diagSummary.textContent = `${t("diag_channel_live")} (${diag.audio_endpoints_count || 0} ${t("diag_audio_endpoints")}, Hands-Free ${diag.hands_free_active ? t("word_active") : t("word_idle")})`;
         diagSummary.style.color = "var(--green)";
       }
       return;
     }
     if (diag.status === "connected") {
       statusDot.classList.add("connected");
-      connectionText.textContent = "Connected";
+      connectionText.textContent = t("status_connected");
       if (batteryStatus) {
-        batteryStatus.textContent = diag.message || "Bluetooth Stereo A2DP • Active";
+        batteryStatus.textContent = diag.message || t("battery_a2dp_active");
       }
       if (diag.battery_percent) {
         if (batteryPct) batteryPct.textContent = `${diag.battery_percent}%`;
@@ -561,30 +1136,30 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (connectionBanner) connectionBanner.style.display = "none";
       if (diagSummary) {
-        diagSummary.textContent = `Connected: ${diag.device_name || "Sony Headphones"} (${diag.mac_address || "A2DP/RFCOMM"})`;
+        diagSummary.textContent = `${t("connected_colon")} ${diag.device_name || "Sony Headphones"} (${diag.mac_address || "A2DP/RFCOMM"})`;
         diagSummary.style.color = "var(--green)";
       }
     } else if (diag.status === "ble_only") {
       statusDot.classList.add("ble-only");
-      connectionText.textContent = "BLE Only (Audio Disconnected)";
+      connectionText.textContent = t("status_ble_only");
       if (batteryPct) batteryPct.textContent = "--";
       if (batteryFill) batteryFill.style.width = "0%";
-      if (batteryStatus) batteryStatus.textContent = "LE Beacon Paired • Audio Not Connected";
+      if (batteryStatus) batteryStatus.textContent = t("battery_le_beacon");
 
       if (connectionBanner) {
         connectionBanner.className = "connection-banner";
         connectionBanner.style.display = "flex";
-        if (bannerTitle) bannerTitle.textContent = `Bluetooth Low Energy (${diag.ble_device_name || "LE_WH-1000XM3"}) Detected`;
+        if (bannerTitle) bannerTitle.textContent = `Bluetooth Low Energy (${diag.ble_device_name || "LE_WH-1000XM3"}) ${t("word_detected")}`;
         if (bannerBody) {
-          bannerBody.textContent = "Windows is paired to the Bluetooth Low Energy beacon only. In this mode, no audio is played and Sony MDR headphone controls cannot connect.";
+          bannerBody.textContent = t("banner_le_body");
         }
         if (bannerSteps) {
           bannerSteps.innerHTML = "";
           (diag.troubleshooting_steps || [
-            "Turn headphones off.",
-            "Hold Power button for 7 seconds until you hear 'Bluetooth pairing'.",
-            "Open Windows Settings and pair 'WH-1000XM3' (headphone icon, NOT LE_).",
-            "Click 'Re-Scan Bluetooth'."
+            t("step_le_1"),
+            t("step_le_2"),
+            t("step_le_3"),
+            t("step_rescan")
           ]).forEach(step => {
             const li = document.createElement("li");
             li.textContent = step;
@@ -593,30 +1168,30 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       if (diagSummary) {
-        diagSummary.textContent = `Notice: ${diag.message}`;
+        diagSummary.textContent = `${t("notice_prefix")} ${diag.message}`;
         diagSummary.style.color = "#fbbf24";
       }
     } else {
       statusDot.classList.add("disconnected");
-      connectionText.textContent = "Disconnected";
+      connectionText.textContent = t("status_disconnected");
       if (batteryPct) batteryPct.textContent = "--";
       if (batteryFill) batteryFill.style.width = "0%";
-      if (batteryStatus) batteryStatus.textContent = "No Sony Audio Device Active";
+      if (batteryStatus) batteryStatus.textContent = t("battery_no_audio");
 
       if (connectionBanner) {
         connectionBanner.className = "connection-banner error";
         connectionBanner.style.display = "flex";
-        if (bannerTitle) bannerTitle.textContent = "Sony Headphones Disconnected";
+        if (bannerTitle) bannerTitle.textContent = t("banner_disconnected_title");
         if (bannerBody) {
-          bannerBody.textContent = diag.message || "No active Sony Bluetooth audio connection found.";
+          bannerBody.textContent = diag.message || t("banner_no_audio_body");
         }
         if (bannerSteps) {
           bannerSteps.innerHTML = "";
           (diag.troubleshooting_steps || [
-            "Ensure headphones are powered on and within Bluetooth range.",
-            "If not paired yet, put headphones in pairing mode (hold Power for 7s).",
-            "Pair in Windows Settings > Bluetooth & devices.",
-            "Click 'Re-Scan Bluetooth'."
+            t("step_disc_1"),
+            t("step_disc_2"),
+            t("step_disc_3"),
+            t("step_rescan")
           ]).forEach(step => {
             const li = document.createElement("li");
             li.textContent = step;
@@ -625,7 +1200,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       if (diagSummary) {
-        diagSummary.textContent = `Status: ${diag.message}`;
+        diagSummary.textContent = `${t("status_prefix")} ${diag.message}`;
         diagSummary.style.color = "#f87171";
       }
     }
@@ -668,23 +1243,23 @@ document.addEventListener("DOMContentLoaded", () => {
       if (batteryPct) batteryPct.textContent = `${pct}%`;
       if (batteryFill) batteryFill.style.width = `${pct}%`;
       if (batteryStatus) {
-        batteryStatus.textContent = battery.charging ? `Charging • ${pct}%` : `Battery ${pct}% • MDR v1 RFCOMM`;
+        batteryStatus.textContent = battery.charging ? `${t("battery_charging")} • ${pct}%` : `${t("battery_label")} ${pct}% • MDR v1 RFCOMM`;
       }
     } else {
       if (batteryPct) batteryPct.textContent = "--";
       if (batteryFill) batteryFill.style.width = "0%";
-      if (batteryStatus) batteryStatus.textContent = "No battery reply from this model";
+      if (batteryStatus) batteryStatus.textContent = t("battery_no_reply");
     }
 
     const status = tagged(state.status).name || "Disconnected";
     lastStateStatus = status;
     if (status === "Connected") {
       statusDot.className = "status-dot connected";
-      connectionText.textContent = "Connected";
+      connectionText.textContent = t("status_connected");
       if (connectionBanner) connectionBanner.style.display = "none";
     } else if (status === "Disconnected") {
       statusDot.className = "status-dot disconnected";
-      connectionText.textContent = "Disconnected";
+      connectionText.textContent = t("status_disconnected");
     } else {
       statusDot.className = "status-dot standby";
       connectionText.textContent = status;
@@ -881,20 +1456,20 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   const btnBannerReconnect = document.getElementById("btn-banner-reconnect");
   if (btnBannerReconnect) {
     btnBannerReconnect.addEventListener("click", () => {
-      btnBannerReconnect.textContent = "Scanning...";
+      btnBannerReconnect.textContent = t("status_scanning");
       invoke("trigger_reconnect").then((res) => {
         refreshDiagnostics();
-        btnBannerReconnect.textContent = "Re-Scan Bluetooth";
+        btnBannerReconnect.textContent = t("btn_rescan_bt");
       }).catch(() => {
         refreshDiagnostics();
-        btnBannerReconnect.textContent = "Re-Scan Bluetooth";
+        btnBannerReconnect.textContent = t("btn_rescan_bt");
       });
     });
   }
 
   // Reconnect & Audio Enforce Buttons
   document.getElementById("btn-reconnect").addEventListener("click", () => {
-    connectionText.textContent = "Scanning...";
+    connectionText.textContent = t("status_scanning");
     invoke("trigger_reconnect").then((res) => {
       updateWireConsole(res);
       refreshDiagnostics();
@@ -906,13 +1481,13 @@ if (window.__TAURI__ && window.__TAURI__.event) {
 
   document.getElementById("btn-fix-audio").addEventListener("click", () => {
     const btn = document.getElementById("btn-fix-audio");
-    btn.textContent = "Routing...";
+    btn.textContent = t("btn_routing");
     invoke("enforce_a2dp").then((res) => {
-      btn.textContent = "Enforced A2DP ✓";
+      btn.textContent = t("btn_enforced_a2dp");
       if (res && res.message) {
         document.getElementById("status-fine").textContent = res.message;
       }
-      setTimeout(() => { btn.textContent = "Enforce A2DP"; }, 2000);
+      setTimeout(() => { btn.textContent = t("enforce_a2dp"); }, 2000);
     }).catch(console.error);
   });
 
@@ -956,12 +1531,12 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   const btnRefreshState = document.getElementById("btn-refresh-state");
   if (btnRefreshState) {
     btnRefreshState.addEventListener("click", () => {
-      btnRefreshState.textContent = "Reading...";
+      btnRefreshState.textContent = t("btn_reading");
       invoke("refresh_state").then(() => {
         refreshDeviceState();
-        btnRefreshState.textContent = "Re-read State";
+        btnRefreshState.textContent = t("btn_refresh_state");
       }).catch(() => {
-        btnRefreshState.textContent = "Re-read State";
+        btnRefreshState.textContent = t("btn_refresh_state");
       });
     });
   }
@@ -1057,18 +1632,18 @@ if (window.__TAURI__ && window.__TAURI__.event) {
             pairingLiveDot.className = "status-dot connected";
           }
           if (pairingLiveDesc) {
-            pairingLiveDesc.textContent = `Success! Connected to ${diag.device_name || "WH-1000XM3"}`;
+            pairingLiveDesc.textContent = `${t("pairing_success")} ${diag.device_name || "WH-1000XM3"}`;
             pairingLiveDesc.style.color = "var(--green)";
           }
           if (pairingStatusText) {
-            pairingStatusText.textContent = "Your headphones are paired, connected, and active in Windows!";
+            pairingStatusText.textContent = t("pairing_done_status");
           }
         } else if (diag && diag.status === "ble_only") {
           if (pairingLiveDot) {
             pairingLiveDot.className = "status-dot ble-only";
           }
           if (pairingLiveDesc) {
-            pairingLiveDesc.textContent = "Found 'LE_WH-1000XM3'. Waiting for 'WH-1000XM3' Audio...";
+            pairingLiveDesc.textContent = t("pairing_found_le");
             pairingLiveDesc.style.color = "#fbbf24";
           }
         } else {
@@ -1076,7 +1651,7 @@ if (window.__TAURI__ && window.__TAURI__.event) {
             pairingLiveDot.className = "status-dot standby";
           }
           if (pairingLiveDesc) {
-            pairingLiveDesc.textContent = "Scanning for discoverable WH-1000XM3...";
+            pairingLiveDesc.textContent = t("pairing_scanning");
             pairingLiveDesc.style.color = "var(--accent-gold)";
           }
         }
