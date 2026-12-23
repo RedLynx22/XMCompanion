@@ -1302,6 +1302,17 @@ mod tests {
     }
 
     #[test]
+    fn parse_support_function_accepts_empty_list_at_min_length() {
+        // Boundary guard: a 3-byte reply with len=0 is a valid empty function
+        // list (Some(vec![])), not a truncation. Pins the `payload.len() < 3`
+        // guard; a `<= 3` mutation would wrongly reject this frame.
+        assert_eq!(
+            parse_support_function_response(&[0x07, 0x00, 0x00]),
+            Some(vec![])
+        );
+    }
+
+    #[test]
     fn parse_support_function_rejects_wrong_opcode_and_truncation() {
         // Wrong opcode → None.
         assert_eq!(
@@ -1343,6 +1354,17 @@ mod tests {
         assert_eq!(
             parse_device_info_response(&fw),
             Some((0x02, "4.5.2".to_string()))
+        );
+    }
+
+    #[test]
+    fn parse_device_info_accepts_empty_value_at_min_length() {
+        // Boundary guard: a 3-byte reply with len=0 yields an empty value
+        // string (Some((inquired, ""))), not a truncation. Pins the
+        // `payload.len() < 3` guard against a `<= 3` mutation.
+        assert_eq!(
+            parse_device_info_response(&[0x05, 0x01, 0x00]),
+            Some((0x01, String::new()))
         );
     }
 
