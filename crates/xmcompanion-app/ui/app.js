@@ -803,15 +803,17 @@ const PRESETS = {
 };
 
 let currentAncMode = "NoiseCanceling";
-let debounceTimer = null;
 // Latest NC optimizer calibration status (0x83 RET / 0x85 NTFY), or null when the
 // device has not reported it. Drives the start/cancel control in the ANC card.
 let ncOptimizerStatus = null;
 
 function debounce(func, delay = 75) {
+  // Each debounced function gets its own timer so independent controls (e.g. the
+  // ANC and EQ sliders) do not cancel each other's pending update.
+  let timer = null;
   return (...args) => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => func(...args), delay);
+    clearTimeout(timer);
+    timer = setTimeout(() => func(...args), delay);
   };
 }
 
