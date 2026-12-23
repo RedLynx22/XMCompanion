@@ -64,9 +64,38 @@ impl LocaleBundle {
         }
     }
 
+    pub fn spanish() -> Self {
+        let mut strings = HashMap::new();
+        strings.insert("app_title".into(), "XMCompanion".into());
+        strings.insert("subtitle".into(), "Asistente WH-1000XM3 / XM4 / XM5".into());
+        strings.insert("status_connected".into(), "Conectado".into());
+        strings.insert("status_disconnected".into(), "Desconectado".into());
+        strings.insert("btn_reconnect".into(), "Reconectar".into());
+        strings.insert("tab_dashboard".into(), "Panel".into());
+        strings.insert("tab_profiles".into(), "Perfiles y EQ".into());
+        strings.insert("tab_audio".into(), "Windows y Audio".into());
+        strings.insert("tab_architecture".into(), "Arquitectura y Paquetes".into());
+        strings.insert(
+            "anc_title".into(),
+            "Eliminación de Ruido y Sonido Ambiente".into(),
+        );
+        strings.insert("mode_nc".into(), "Eliminación de Ruido".into());
+        strings.insert("mode_ambient".into(), "Sonido Ambiente".into());
+        strings.insert("mode_off".into(), "Desactivado".into());
+        strings.insert("voice_focus".into(), "Resaltar Voz".into());
+        strings.insert("eq_title".into(), "Ecualizador Hardware de 5 Bandas".into());
+        strings.insert("clear_bass".into(), "Clear Bass (Sub-graves DSP)".into());
+        strings.insert("enforce_a2dp".into(), "Forzar Estéreo A2DP".into());
+        Self {
+            code: "es".to_string(),
+            strings,
+        }
+    }
+
     pub fn for_code(code: &str) -> Self {
         match code.to_lowercase().as_str() {
             "it" | "it-it" => Self::italian(),
+            "es" | "es-es" => Self::spanish(),
             _ => Self::english(),
         }
     }
@@ -84,7 +113,9 @@ mod tests {
     fn test_locale_bundles() {
         let en = LocaleBundle::for_code("en");
         let it = LocaleBundle::for_code("it");
+        let es = LocaleBundle::for_code("es");
         assert_eq!(en.get("status_connected"), "Connected");
         assert_eq!(it.get("status_connected"), "Connesso");
+        assert_eq!(es.get("status_connected"), "Conectado");
     }
 }

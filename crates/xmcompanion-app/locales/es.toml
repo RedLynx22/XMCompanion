@@ -1,0 +1,22 @@
+[meta]
+code = "es"
+name = "Español"
+
+[strings]
+app_title = "XMCompanion"
+subtitle = "Companion de escritorio WH-1000XM3 / XM4 / XM5"
+status_connected = "Conectado"
+status_disconnected = "Desconectado"
+btn_reconnect = "Reconectar"
+tab_dashboard = "Panel & EQ"
+tab_audio = "Windows & Energía"
+tab_architecture = "Arquitectura & Wire"
+anc_title = "Cancelación de ruido & sonido ambiente"
+mode_nc = "Cancelación de ruido"
+mode_ambient = "Sonido ambiente"
+mode_off = "Desactivado"
+voice_focus = "Enfocar la voz (atenua el ruido de fondo)"
+eq_title = "Ecualizador de hardware"
+clear_bass = "Clear Bass (subgraves DSP)"
+enforce_a2dp = "Forzar A2DP"
+autostart_label = "Ejecutar XMCompanion al iniciar sesión en Windows"
