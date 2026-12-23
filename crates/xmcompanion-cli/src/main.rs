@@ -235,6 +235,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if bytes.is_empty() {
                     return Err(format!("empty payload {text:?}").into());
                 }
+                if is_forbidden_firmware_opcode(bytes[0]) {
+                    return Err(format!(
+                        "refusing firmware-update opcode 0x{:02X} (ADR 0002: never send UPDT 0x36/0x37)",
+                        bytes[0]
+                    )
+                    .into());
+                }
                 parsed.push(bytes);
             }
 
@@ -348,6 +355,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+/// Firmware-update (UPDT) opcodes that ADR 0002 forbids sending: 0x36/0x37 can
+/// initiate or transfer a firmware update and brick the headset. The `raw`
+/// diagnostic escape hatch must never be able to trigger one.
+fn is_forbidden_firmware_opcode(opcode: u8) -> bool {
+    matches!(opcode, 0x36 | 0x37)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -503,5 +517,23 @@ fn build_set_payloads(
         "speak" => Ok(vec![commands::build_v1_speak_to_chat_set(onoff(value))]),
         "off" => Ok(vec![commands::build_v1_power_off()]),
         other => Err(format!("Unknown setting '{other}' (use anc, eq, dsee, quality, touch, pause, autooff, speak, off)").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_forbidden_firmware_opcode;
+
+    #[test]
+    fn rejects_firmware_update_opcodes() {
+        assert!(is_forbidden_firmware_opcode(0x36));
+        assert!(is_forbidden_firmware_opcode(0x37));
+    }
+
+    #[test]
+    fn allows_non_firmware_opcodes() {
+        for opcode in [0x34, 0x35, 0x22, 0x12, 0x68, 0x58, 0x01] {
+            assert!(!is_forbidden_firmware_opcode(opcode));
+        }
     }
 }
