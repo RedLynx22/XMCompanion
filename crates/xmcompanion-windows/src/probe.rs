@@ -105,6 +105,14 @@ pub async fn run_diagnostic_probe() -> ProbeResult {
                 if sm.handle_incoming_frame(&frame).is_err() {
                     tracing::warn!("Malformed frame in diagnostic probe");
                 }
+                // Discovering the touch-panel slot queues a follow-up touch GET;
+                // drain and send it here just like the live I/O loop, otherwise the
+                // probe never confirms touch support.
+                for queued in sm.drain_outbound() {
+                    if link.send(&queued).is_err() {
+                        break;
+                    }
+                }
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 sm.expire_pending();
