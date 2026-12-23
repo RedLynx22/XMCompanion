@@ -9,9 +9,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use xmcompanion_core::protocol::{
-    MdrFrame, DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
-};
+use xmcompanion_core::framing::FrameAssembler;
+use xmcompanion_core::protocol::{MdrFrame, DATA_TYPE_ACK};
 
 use crate::winsock::ControlChannel;
 
@@ -21,10 +20,6 @@ pub type FrameReceiver = Receiver<MdrFrame>;
 const ACK_TIMEOUT: Duration = Duration::from_millis(700);
 const MAX_ATTEMPTS: usize = 3;
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
-/// Generous upper bound on the bytes accumulated while assembling one MDR frame;
-/// exceeding it means the stream is noise, so the reader resyncs instead of growing
-/// the buffer without limit.
-const MAX_ASSEMBLY_BYTES: usize = 1024;
 
 /// Consecutive commands with no ACK before the link is declared dead.
 const MAX_SILENT_COMMANDS: u32 = 3;
@@ -160,9 +155,8 @@ fn reader_loop(
     frames_tx: Sender<MdrFrame>,
 ) {
     let mut buffer = [0u8; 512];
-    let mut current: Vec<u8> = Vec::with_capacity(64);
-    let mut in_frame = false;
-    let mut escaping = false;
+    let mut assembler = FrameAssembler::new();
+    let mut resyncs_seen: u64 = 0;
 
     while alive.load(Ordering::SeqCst) {
         match channel.try_receive(&mut buffer) {
@@ -173,30 +167,10 @@ fn reader_loop(
             Ok(n) => {
                 last_rx_ms.store(now_ms(), Ordering::SeqCst);
                 for &byte in &buffer[..n] {
-                    if escaping {
-                        // Byte right after a 0x3D escape is escaped payload, never a
-                        // marker; keep it raw so decode_wire unescapes the pair once.
-                        current.push(byte);
-                        escaping = false;
-                        continue;
-                    }
-                    if byte == WIRE_START_MARKER {
-                        current.clear();
-                        in_frame = true;
-                        continue;
-                    }
-                    if !in_frame {
-                        continue;
-                    }
-                    if byte == WIRE_END_MARKER {
-                        in_frame = false;
-                        let mut packet = Vec::with_capacity(current.len() + 2);
-                        packet.push(WIRE_START_MARKER);
-                        packet.extend_from_slice(&current);
-                        packet.push(WIRE_END_MARKER);
-                        current.clear();
-                        escaping = false;
-
+                    // The shared core assembler collects the raw escaped bytes
+                    // and returns the reassembled 0x3E..0x3C packet whenever a
+                    // byte completes a frame; decode_wire unescapes it once.
+                    if let Some(packet) = assembler.push(byte) {
                         match MdrFrame::decode_wire(&packet) {
                             Ok(frame) => {
                                 if frame.start_byte == DATA_TYPE_ACK {
@@ -222,27 +196,15 @@ fn reader_loop(
                                 tracing::warn!(%err, "Dropping malformed MDR frame");
                             }
                         }
-                        continue;
                     }
-                    if byte == WIRE_ESCAPE_BYTE {
-                        // Keep the escape char so decode_wire unescapes the 0x3D pair.
-                        current.push(byte);
-                        escaping = true;
-                        continue;
-                    }
-                    current.push(byte);
                 }
-                // Bound the assembly buffer: a stream of noise that never carries an
-                // end marker would otherwise grow `current` without limit. Resync if
-                // it exceeds a generous maximum so garbage cannot exhaust memory.
-                if current.len() > MAX_ASSEMBLY_BYTES {
-                    tracing::warn!(
-                        "discarding overlong MDR assembly buffer ({} bytes)",
-                        current.len()
-                    );
-                    current.clear();
-                    in_frame = false;
-                    escaping = false;
+                // The assembler resyncs internally when the assembly buffer grows
+                // past its generous maximum; log each new resync so noisy streams
+                // stay visible in the diagnostics.
+                let resyncs = assembler.overlong_resyncs();
+                if resyncs > resyncs_seen {
+                    tracing::warn!("discarding overlong MDR assembly buffer");
+                    resyncs_seen = resyncs;
                 }
             }
             Err(_) => {
