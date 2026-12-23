@@ -161,19 +161,6 @@ New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
 Copy-Item $AppExe -Destination (Join-Path $StageDir "XMCompanion.exe") -Force
 Copy-Item $CliExe -Destination (Join-Path $StageDir "XMCompanion-cli.exe") -Force
 
-$LocalesSrc = Join-Path $RepoRoot "crates\xmcompanion-app\locales"
-$LocalesDst = Join-Path $StageDir "locales"
-$LocalesVersionDst = Join-Path $VersionDistDir "locales"
-
-if (Test-Path $LocalesSrc) {
-    New-Item -ItemType Directory -Path $LocalesDst -Force | Out-Null
-    New-Item -ItemType Directory -Path $LocalesVersionDst -Force | Out-Null
-    Get-ChildItem -Path $LocalesSrc -Filter "*.toml" | ForEach-Object {
-        Copy-Item $_.FullName -Destination $LocalesDst -Force
-        Copy-Item $_.FullName -Destination $LocalesVersionDst -Force
-    }
-}
-
 @("install.ps1", "uninstall.ps1", "setup-wizard.ps1", "setup.cmd", "installer.iss") | ForEach-Object {
     $ScriptFile = Join-Path $ScriptDir $_
     if (Test-Path $ScriptFile) {

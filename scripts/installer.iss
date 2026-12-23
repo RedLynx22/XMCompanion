@@ -49,7 +49,6 @@ Name: "autostart"; Description: "Start XMCompanion automatically at Windows sign
 [Files]
 Source: "..\target\release\{#CargoAppBin}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 Source: "..\target\release\{#CargoCliBin}"; DestDir: "{app}"; DestName: "{#MyCliExeName}"; Flags: ignoreversion
-Source: "..\crates\xmcompanion-app\locales\*"; DestDir: "{app}\locales"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\user-guide.md"; DestDir: "{app}"; Flags: ignoreversion; DestName: "user-guide.md"
@@ -72,7 +71,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch XMCompanion"; Flags: now
 
 [UninstallDelete]
 Type: files; Name: "{app}\*.log"
-Type: dirifempty; Name: "{app}\locales"
 Type: dirifempty; Name: "{app}"
 
 [Code]

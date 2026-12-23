@@ -147,11 +147,6 @@ function Install-XMCompanionPackage {
         New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
     }
 
-    $TargetLocales = Join-Path $DestinationDir "locales"
-    if (-not (Test-Path $TargetLocales)) {
-        New-Item -ItemType Directory -Path $TargetLocales -Force | Out-Null
-    }
-
     Report-Status "Copying application binaries and components..." 45
     $SrcAppExe = if (Test-Path (Join-Path $SourceDir "XMCompanion.exe")) {
         Join-Path $SourceDir "XMCompanion.exe"
@@ -173,17 +168,6 @@ function Install-XMCompanionPackage {
     }
     if (Test-Path $CliSource) {
         Copy-Item $CliSource -Destination (Join-Path $DestinationDir "XMCompanion-cli.exe") -Force
-    }
-
-    # Locales
-    $LocalesSource = Join-Path $SourceDir "locales"
-    if (-not (Test-Path $LocalesSource)) {
-        $LocalesSource = Join-Path $ScriptDir "..\crates\xmcompanion-app\locales"
-    }
-    if (Test-Path $LocalesSource) {
-        Get-ChildItem -Path $LocalesSource -Filter "*.toml" | ForEach-Object {
-            Copy-Item $_.FullName -Destination $TargetLocales -Force
-        }
     }
 
     # Documentation and scripts

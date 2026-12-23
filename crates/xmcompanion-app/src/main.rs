@@ -509,6 +509,13 @@ fn get_a2dp_codec(state: State<AppState>) -> serde_json::Value {
     serde_json::to_value(report).unwrap_or_else(|_| serde_json::json!({}))
 }
 
+/// Persist the user's language preference for the next launch.
+///
+/// Backend localization is reserved and not yet used: the UI translates
+/// entirely through the frontend I18N dictionary (ui/app.js), so this only
+/// stores the chosen language. If native-rendered UI (tray menu, native
+/// notifications) or CLI output ever needs translation, reintroduce a
+/// backend locale bundle here.
 #[tauri::command]
 fn set_language(state: State<AppState>, lang: String) -> CommandResult {
     let mut cfg = state.config.lock().unwrap();
