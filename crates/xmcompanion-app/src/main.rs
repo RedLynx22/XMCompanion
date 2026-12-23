@@ -1072,6 +1072,7 @@ fn spawn_link_watcher(
         let rt = tokio::runtime::Runtime::new().expect("watcher runtime");
         rt.block_on(async move {
             let mut was_connected = false;
+            let mut rebuild_failures: u32 = 0;
             loop {
                 let alive = {
                     let guard = session_slot.lock().unwrap();
@@ -1120,35 +1121,50 @@ fn spawn_link_watcher(
                 }
                 if !alive || quiet > SILENT_LINK_TIMEOUT {
                     let enforce = config.lock().unwrap().enforce_a2dp_on_connect;
-                    if let Ok(res) = open_live_session(&app, &sm, &session_slot, enforce).await {
-                        tracing::info!("{:?}", res.message);
-                        was_connected = true;
-                    } else if was_connected {
-                        // A concurrent reconnect (trigger_reconnect) can install a live
-                        // session while this attempt fails; check and clear under one
-                        // lock hold so a working channel is never wiped by mistake.
-                        let mut guard = session_slot.lock().unwrap();
-                        let another_live = guard
-                            .as_ref()
-                            .map(|s| s.link.alive())
-                            .unwrap_or(false);
-                        if !another_live {
-                            *guard = None;
+                    match open_live_session(&app, &sm, &session_slot, enforce).await {
+                        Ok(res) => {
+                            tracing::info!("{:?}", res.message);
+                            was_connected = true;
+                            rebuild_failures = 0;
                         }
-                        drop(guard);
-                        if !another_live {
-                            {
-                                let mut sm_guard = sm.lock().unwrap();
-                                sm_guard.state.reset_for_reconnect();
-                                sm_guard.state.status = ConnectionStatus::Disconnected;
+                        Err(_) => {
+                            rebuild_failures = rebuild_failures.saturating_add(1);
+                            if was_connected {
+                                // A concurrent reconnect (trigger_reconnect) can install a
+                                // live session while this attempt fails; check and clear
+                                // under one lock hold so a working channel is never wiped.
+                                let mut guard = session_slot.lock().unwrap();
+                                let another_live = guard
+                                    .as_ref()
+                                    .map(|s| s.link.alive())
+                                    .unwrap_or(false);
+                                if !another_live {
+                                    *guard = None;
+                                }
+                                drop(guard);
+                                if !another_live {
+                                    {
+                                        let mut sm_guard = sm.lock().unwrap();
+                                        sm_guard.state.reset_for_reconnect();
+                                        sm_guard.state.status = ConnectionStatus::Disconnected;
+                                    }
+                                    push_state(&app, &sm);
+                                    was_connected = false;
+                                }
                             }
-                            push_state(&app, &sm);
-                            was_connected = false;
                         }
                     }
                 }
 
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                // Back off while rebuilds keep failing so a powered-off or out-of-range
+                // headset is not probed every 5 s indefinitely; reset to the base poll on
+                // success and cap the delay so recovery stays prompt once the link returns.
+                let delay_secs = if rebuild_failures == 0 {
+                    5
+                } else {
+                    (5u64 * 2u64.pow(rebuild_failures.min(4))).min(60)
+                };
+                tokio::time::sleep(Duration::from_secs(delay_secs)).await;
             }
         });
     });
