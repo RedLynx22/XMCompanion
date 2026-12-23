@@ -21,6 +21,10 @@ pub type FrameReceiver = Receiver<MdrFrame>;
 const ACK_TIMEOUT: Duration = Duration::from_millis(700);
 const MAX_ATTEMPTS: usize = 3;
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
+/// Generous upper bound on the bytes accumulated while assembling one MDR frame;
+/// exceeding it means the stream is noise, so the reader resyncs instead of growing
+/// the buffer without limit.
+const MAX_ASSEMBLY_BYTES: usize = 1024;
 
 /// Consecutive commands with no ACK before the link is declared dead.
 const MAX_SILENT_COMMANDS: u32 = 3;
@@ -218,6 +222,18 @@ fn reader_loop(
                         continue;
                     }
                     current.push(byte);
+                }
+                // Bound the assembly buffer: a stream of noise that never carries an
+                // end marker would otherwise grow `current` without limit. Resync if
+                // it exceeds a generous maximum so garbage cannot exhaust memory.
+                if current.len() > MAX_ASSEMBLY_BYTES {
+                    tracing::warn!(
+                        "discarding overlong MDR assembly buffer ({} bytes)",
+                        current.len()
+                    );
+                    current.clear();
+                    in_frame = false;
+                    escaping = false;
                 }
             }
             Err(_) => {
