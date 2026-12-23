@@ -10,9 +10,8 @@ use xmcompanion_core::models::{AncMode, HeadphoneModel, ProtocolVersion};
 use xmcompanion_core::protocol::MdrFrame;
 use xmcompanion_windows::{open_control_channel, ControlChannel, WindowsBluetoothManager};
 
-use xmcompanion_core::protocol::{
-    DATA_TYPE_ACK, WIRE_END_MARKER, WIRE_ESCAPE_BYTE, WIRE_START_MARKER,
-};
+use crate::framing::FrameAssembler;
+use xmcompanion_core::protocol::DATA_TYPE_ACK;
 
 fn hex(bytes: &[u8]) -> String {
     bytes
@@ -48,9 +47,7 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
     let mut battery: Option<u8> = None;
     let mut seq: u8 = 0;
     let mut buf = [0u8; 512];
-    let mut current: Vec<u8> = Vec::with_capacity(64);
-    let mut in_frame = false;
-    let mut escaping = false;
+    let mut assembler = FrameAssembler::new();
     let mut phase = "probe";
     let mut silence_action_done = false;
 
@@ -82,29 +79,10 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
             Ok(0) => {}
             Ok(n) => {
                 for &byte in &buf[..n] {
-                    if escaping {
-                        // Byte right after a 0x3D escape is escaped payload, never a
-                        // marker; keep it raw so decode_wire unescapes the pair once.
-                        current.push(byte);
-                        escaping = false;
-                        continue;
-                    }
-                    if byte == WIRE_START_MARKER {
-                        current.clear();
-                        in_frame = true;
-                        continue;
-                    }
-                    if !in_frame {
-                        continue;
-                    }
-                    if byte == WIRE_END_MARKER {
-                        in_frame = false;
-                        let mut packet = Vec::with_capacity(current.len() + 2);
-                        packet.push(WIRE_START_MARKER);
-                        packet.extend_from_slice(&current);
-                        packet.push(WIRE_END_MARKER);
-                        current.clear();
-                        escaping = false;
+                    // The shared assembler collects the raw escaped bytes and
+                    // returns the reassembled 0x3E..0x3C packet whenever a byte
+                    // completes a frame; decode_wire unescapes it exactly once.
+                    if let Some(packet) = assembler.push(byte) {
                         match MdrFrame::decode_wire(&packet) {
                             Ok(frame) => {
                                 rx_count += 1;
@@ -152,15 +130,7 @@ pub async fn run(seconds: u64) -> Result<(), Box<dyn std::error::Error>> {
                                 hex(&packet)
                             ),
                         }
-                        continue;
                     }
-                    if byte == WIRE_ESCAPE_BYTE {
-                        // Keep the escape char so decode_wire unescapes the 0x3D pair.
-                        current.push(byte);
-                        escaping = true;
-                        continue;
-                    }
-                    current.push(byte);
                 }
             }
             Err(e) => {
