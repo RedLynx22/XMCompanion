@@ -81,12 +81,26 @@ impl AppConfig {
     }
 
     /// Save configuration to a JSON file, creating parent directories if needed.
+    ///
+    /// Writes to a temporary file in the same directory and atomically renames it
+    /// over the target, so a crash mid-write cannot leave `config.json` truncated
+    /// or corrupt (rename on the same filesystem is atomic).
     pub fn save_to_path(&self, path: &Path) -> Result<(), String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let serialized = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(path, serialized).map_err(|e| e.to_string())
+        let mut tmp_os = path.as_os_str().to_os_string();
+        tmp_os.push(".tmp");
+        let tmp_path = std::path::PathBuf::from(tmp_os);
+        std::fs::write(&tmp_path, &serialized).map_err(|e| e.to_string())?;
+        match std::fs::rename(&tmp_path, path) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp_path);
+                Err(e.to_string())
+            }
+        }
     }
 }
 
@@ -114,6 +128,26 @@ mod tests {
         let json = serde_json::to_string(&cfg).unwrap();
         let decoded: AppConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded, cfg);
+    }
+
+    #[test]
+    fn test_save_to_path_writes_loadable_config() {
+        let dir = std::env::temp_dir().join(format!("xmcompanion_cfg_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let cfg = AppConfig {
+            language: "es".to_string(),
+            ..Default::default()
+        };
+        cfg.save_to_path(&path).unwrap();
+        // The atomic write must leave a complete, loadable file at the target...
+        assert_eq!(AppConfig::load_from_path(&path).language, "es");
+        // ...and the temporary file must be renamed away, not left behind.
+        assert!(
+            !dir.join("config.json.tmp").exists(),
+            "temp file should be renamed away"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
