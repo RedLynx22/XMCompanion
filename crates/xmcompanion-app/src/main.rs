@@ -467,6 +467,16 @@ async fn open_live_session(
 
     {
         let mut guard = session_slot.lock().unwrap();
+        // A concurrent reconnect (the watcher rebuild racing the UI's trigger_reconnect)
+        // can reach this install with a session already in the slot. Stop the previous
+        // link first: overwriting the slot alone would not tear it down, because
+        // spawn_bootstrap holds an Arc clone that keeps the old session - and its
+        // reader/writer threads plus control channel - alive. Stopping it winds those
+        // threads down (alive() goes false, so the bootstrap loop exits and drops its
+        // clone, running Session::drop), so exactly one live channel feeds the state.
+        if let Some(previous) = guard.as_ref() {
+            previous.link.stop();
+        }
         *guard = Some(session.clone());
     }
     drop(stop);
