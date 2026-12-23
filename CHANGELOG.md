@@ -2,6 +2,28 @@
 
 All notable changes to **XMCompanion** are documented in this file.
 
+## [0.5.2] - 2026-12-23
+
+XMCompanion 0.5.2 is a **reliability and robustness release** — no new features, just a steadier connection, safer handling of noisy Bluetooth traffic, and a handful of hardening fixes gathered from a full code review.
+
+### Fixed
+
+- **Frame decoding**: fixed a double-unescape that could misread certain device frames — the wire reader now decodes escaped packets exactly once.
+- **Connection races**: closing or reconnecting can no longer leave a stale or duplicate live session behind, so the dashboard always reflects the real link state.
+- **Touch-panel probe**: the diagnostic probe now actually sends and drains the touch-panel query, so it reports complete device details.
+
+### Improved
+
+- **Robust against noise**: the frame assembler caps its buffer and resyncs on garbage, so malformed Bluetooth traffic can no longer grow memory without limit.
+- **Gentler reconnection**: when your headphones are off or out of range, the watcher backs off (exponential, capped) instead of retrying every few seconds forever — and recovers promptly once they come back.
+- **Safer settings file**: `config.json` is now written atomically (temporary file + rename), so an interrupted save can never leave it half-written or corrupted.
+- **Cleaner shutdown**: the connection's reader and writer threads are now joined deterministically on shutdown instead of lingering.
+
+### Good to know
+
+- **Command-line safety**: `xmcompanion-cli raw` now refuses the dangerous firmware-update opcodes (`0x36`/`0x37`) — XMCompanion only ever reads the firmware, never updates it, so there is no bricking risk.
+- **Under the hood**: removed dead backend translation code and refactored the shared frame assembler into a single tested helper.
+
 ## [0.5.1] - 2026-12-22
 
 XMCompanion 0.5.1 brings **Noise-Canceling Optimization** to the PC, along with a cleaner device header and more complete device details.

@@ -47,7 +47,7 @@ XMCompanion fixes all of these problems while maintaining strict system integrit
 
 ### Method 1: Guided Windows Setup Wizard (Zero-Elevation GUI)
 XMCompanion provides a single standalone installer (`XMCompanion-Setup.exe`) and a zero-elevation graphical Windows Setup Wizard:
-1. Download **[`XMCompanion-Setup.exe`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.1/XMCompanion-Setup.exe)** or **[`XMCompanion-v0.5.1-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.1/XMCompanion-v0.5.1-portable.zip)** from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
+1. Download **[`XMCompanion-Setup.exe`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-Setup.exe)** or **[`XMCompanion-v0.5.2-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip)** from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
 2. Run **`XMCompanion-Setup.exe`** (or extract the archive and run `setup.cmd` / `setup-wizard.ps1`).
 3. The graphical setup wizard allows you to:
    - Select your installation directory (default: `%LOCALAPPDATA%\Programs\XMCompanion`, no Administrator privileges needed).
@@ -69,7 +69,7 @@ For unattended, console, or scripted environments:
 ```
 
 ### Method 2: Portable Run (No Installation Required)
-1. Download and extract [`XMCompanion-v0.5.1-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.1/XMCompanion-v0.5.1-portable.zip) into any folder (e.g., `C:\Tools\XMCompanion` or a USB drive).
+1. Download and extract [`XMCompanion-v0.5.2-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip) into any folder (e.g., `C:\Tools\XMCompanion` or a USB drive).
 2. Double-click **`XMCompanion.exe`** (or run `.\XMCompanion.exe probe` in terminal).
 3. The XMCompanion headphone icon appears in your Windows System Tray (notification area next to the clock) and opens the control dashboard.
 
