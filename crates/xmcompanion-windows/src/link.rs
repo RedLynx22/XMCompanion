@@ -38,7 +38,7 @@ fn now_ms() -> u64 {
 
 /// Owns the reader/writer threads of an open control channel.
 pub struct MdrLink {
-    command_tx: Sender<Vec<u8>>,
+    command_tx: Option<Sender<Vec<u8>>>,
     alive: Arc<AtomicBool>,
     last_rx_ms: Arc<AtomicU64>,
     silent_commands: Arc<AtomicU8>,
@@ -84,7 +84,7 @@ impl MdrLink {
 
         (
             Self {
-                command_tx,
+                command_tx: Some(command_tx),
                 alive,
                 last_rx_ms,
                 silent_commands,
@@ -100,9 +100,12 @@ impl MdrLink {
         if !self.alive() {
             return Err(std::io::Error::other("control channel is closed"));
         }
-        self.command_tx
-            .send(payload.to_vec())
-            .map_err(|e| std::io::Error::other(e.to_string()))
+        match &self.command_tx {
+            Some(tx) => tx
+                .send(payload.to_vec())
+                .map_err(|e| std::io::Error::other(e.to_string())),
+            None => Err(std::io::Error::other("control channel is closed")),
+        }
     }
 
     pub fn alive(&self) -> bool {
@@ -130,14 +133,20 @@ impl MdrLink {
         self.alive.store(false, Ordering::SeqCst);
     }
 
-    /// Stop both threads and close the channel.
+    /// Stop both threads, close the channel, and join them for a deterministic
+    /// teardown instead of letting the threads outlive the link.
     pub fn shutdown(&mut self) {
         self.alive.store(false, Ordering::SeqCst);
+        // Dropping the only command sender closes `command_rx`, which unblocks an
+        // idle writer parked in `recv()` so it can observe the stop and exit. The
+        // reader leaves its loop promptly (non-blocking poll + alive check); a writer
+        // mid-send finishes its bounded retries first, so the joins cannot hang.
+        self.command_tx = None;
         if let Some(handle) = self.writer.take() {
-            let _ = handle;
+            let _ = handle.join();
         }
         if let Some(handle) = self.reader.take() {
-            let _ = handle;
+            let _ = handle.join();
         }
     }
 }
