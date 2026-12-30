@@ -16,7 +16,7 @@ flowchart TD
     D2["02-requirements.md<br/><b>Requirements & Budgets</b><br/><i>What must it do? (<=35MB RAM, 0% CPU)</i>"]
     D3["03-architecture.md<br/><b>Architecture & Boundaries</b><br/><i>How are the 4 Rust crates structured?</i>"]
     D4["04-ux.md<br/><b>UX & Interaction Flows</b><br/><i>How does the tray flyout behave?</i>"]
-    D5["05-roadmap.md<br/><b>Milestones & Task Board</b><br/><i>What do we build next? (M0..M10)</i>"]
+    D5["05-roadmap.md<br/><b>Milestones & Task Board</b><br/><i>What do we build next? (M0..M17)</i>"]
     D6["06-qa-and-validation.md<br/><b>QA & Empirical Validation</b><br/><i>How is WH-1000XM3 hardware verified?</i>"]
     METH["multi-agent-methodology.md<br/><b>Multi-Agent Orchestration</b><br/><i>How do Antigravity & Copilot collaborate?</i>"]
     ADR["decisions/<br/><b>Architecture Decision Records</b><br/><i>Why Rust + Tauri v2 + WinRT?</i>"]
