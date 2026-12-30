@@ -1,13 +1,13 @@
 # =============================================================================
-# GhostQA (ui-qa-tester) Session Configuration for XMCompanion (SonyBridge)
-# Target repository: https://github.com/DooperDrew/xmcompanion
+# GhostQA (ui-qa-tester) Session Configuration for XMCompanion
+# Target repository: https://github.com/RedLynx22/XMCompanion
 # =============================================================================
 
 session_name = "xmcompanion-ui-qa"
 
-target_exe = 'C:\Dev\AgenticAI\sonybridge\target\release\sonybridge-app.exe'
+target_exe = 'target\release\xmcompanion-app.exe'
 target_args = []
-target_window_title = "SonyBridge"
+target_window_title = "XMCompanion — Sony WH-1000XM Desktop Companion"
 
 mode = "autonomous_crawl"
 focus_mode = "background"
@@ -15,7 +15,7 @@ max_steps = 12
 
 destructive_control_regex = '(?i)\b(delete|format|factory\s*reset|erase|wipe|uninstall|flash\s*firmware)\b'
 output_dir = "qa-reports/xmcompanion"
-target_github_repo = "DooperDrew/xmcompanion"
+target_github_repo = "RedLynx22/XMCompanion"
 locale = "en"
 
 [hardware]
