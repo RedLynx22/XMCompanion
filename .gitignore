@@ -1,7 +1,6 @@
 # Rust / Cargo / Release Staging
 /target/
 /dist/
-Cargo.lock
 
 # Node / UI
 /ui/node_modules/
