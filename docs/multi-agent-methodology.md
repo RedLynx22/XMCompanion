@@ -2,7 +2,7 @@
 
 > **Audience:** AI Engineers, System Architects, Open-Source Contributors, and Autonomous Agents.  
 > **Status:** Canonical Methodology Guide.  
-> **Repository:** `https://github.com/RedLynx22/xmcompanion`
+> **Repository:** `https://github.com/RedLynx22/XMCompanion`
 
 ---
 

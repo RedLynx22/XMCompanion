@@ -5,8 +5,8 @@
 
 **A lightweight, native Windows 10/11 system tray companion that brings the full power of the *Sony | Headphones Connect* app to the PC desktop for the WH-1000XM3, WH-1000XM4, WH-1000XM5, and WF series.**
 
-[![Latest Release](https://img.shields.io/github/v/release/RedLynx22/xmcompanion?logo=github&label=release%20v0.5.2)](https://github.com/RedLynx22/xmcompanion/releases/latest)
-[![CI](https://github.com/RedLynx22/xmcompanion/actions/workflows/ci.yml/badge.svg)](https://github.com/RedLynx22/xmcompanion/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/RedLynx22/XMCompanion?logo=github&label=release%20v0.5.2)](https://github.com/RedLynx22/XMCompanion/releases/latest)
+[![CI](https://github.com/RedLynx22/XMCompanion/actions/workflows/ci.yml/badge.svg)](https://github.com/RedLynx22/XMCompanion/actions/workflows/ci.yml)
 [![Rust Stable](https://img.shields.io/badge/rust-stable-brightgreen.svg)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 10/11 x64](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-informational.svg)](https://microsoft.com/windows)
@@ -63,7 +63,7 @@ Sony's flagship wireless headphones (**WH-1000XM3**, **WH-1000XM4**, **WH-1000XM
 XMCompanion requires **no administrator privileges** and provides two flexible installation options:
 
 ### Option 1: Guided Windows Setup Wizard (Zero-Elevation GUI)
-1. Download the standalone installer ([**`XMCompanion-Setup.exe`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-Setup.exe)) or portable bundle ([**`XMCompanion-v0.5.2-portable.zip`**](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip)) from [GitHub Releases](https://github.com/RedLynx22/xmcompanion/releases/latest).
+1. Download the standalone installer ([**`XMCompanion-Setup.exe`**](https://github.com/RedLynx22/XMCompanion/releases/download/v0.5.2/XMCompanion-Setup.exe)) or portable bundle ([**`XMCompanion-v0.5.2-portable.zip`**](https://github.com/RedLynx22/XMCompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip)) from [GitHub Releases](https://github.com/RedLynx22/XMCompanion/releases/latest).
 2. Run **`XMCompanion-Setup.exe`** (or extract the ZIP and double-click `setup.cmd` / `setup-wizard.ps1`).
 3. The progressive setup wizard lets you:
    - Choose your installation directory (defaults to `%LOCALAPPDATA%\Programs\XMCompanion`).
@@ -85,7 +85,7 @@ XMCompanion requires **no administrator privileges** and provides two flexible i
 ```
 
 ### Option 2: Portable ZIP (No Installation Required)
-1. Download and extract [`XMCompanion-v0.5.2-portable.zip`](https://github.com/RedLynx22/xmcompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip).
+1. Download and extract [`XMCompanion-v0.5.2-portable.zip`](https://github.com/RedLynx22/XMCompanion/releases/download/v0.5.2/XMCompanion-v0.5.2-portable.zip).
 2. Double-click **`XMCompanion.exe`** (or run `.\XMCompanion.exe probe` for headless diagnostics).
 3. The headphone tray icon appears immediately in the Windows notification area. Zero registry keys touched—runs cleanly from any local folder or USB drive.
 
