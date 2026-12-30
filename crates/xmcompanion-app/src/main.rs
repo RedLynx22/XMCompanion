@@ -182,9 +182,9 @@ fn update_tray(app: &tauri::AppHandle, state: &HeadphoneState, label: &str) {
     } else {
         "battery: reading".to_string()
     };
-    // `label` ya no lleva el porcentaje: antes status_label() traía "Connected • 100%" y
-    // aquí se añadía otro "100%", así que Windows mostraba la batería dos veces al pasar
-    // el cursor (el tooltip se repite en el flyout de la bandeja).
+    // `label` no longer carries the percentage: status_label() used to return "Connected • 100%"
+    // and another "100%" was appended here, so Windows showed the battery twice on hover
+    // (the tooltip is repeated in the tray flyout).
     let tooltip = format!("XMCompanion · {label} · {battery} · {mode_label}");
 
     let mut last = LAST_TRAY.lock().unwrap();
@@ -279,10 +279,10 @@ fn push_state(app: &tauri::AppHandle, sm: &Arc<Mutex<StateMachine>>) {
     }
 }
 
-/// Payload del chip DSEE: el on/off que reporta el auricular y si hay audio sonando
-/// **por el auricular** — el endpoint de render por defecto de Windows cuya ruta BTHENUM
-/// contiene la MAC del dispositivo. Si la salida por defecto es otro dispositivo, DSEE no
-/// está procesando nada, aunque esté activado.
+/// DSEE chip payload: the on/off state the headset reports and whether audio is playing
+/// **through the headset** — the default Windows render endpoint whose BTHENUM path
+/// contains the device MAC. If the default output is another device, DSEE is not
+/// processing anything even though it is enabled.
 fn audio_activity_json(
     activity: Option<AudioActivity>,
     state: &HeadphoneState,
@@ -311,10 +311,10 @@ fn audio_activity_json(
     })
 }
 
-/// Todo lo que el dashboard necesita, calculado al pedirlo: estado del auricular,
-/// el perfil que el auricular reporta como activo y la actividad de audio de Windows.
-/// La UI lo llama en poll: los eventos de Tauri no llegan de forma fiable a este
-/// webview y el panel se quedaba congelado con la batería de la última llamada.
+/// Everything the dashboard needs, computed on demand: headset state, the profile the
+/// headset reports as active, and Windows audio activity. The UI polls this: Tauri
+/// events do not reach this webview reliably and the panel used to freeze with the
+/// battery from the last call.
 #[tauri::command]
 fn get_dashboard_snapshot(state: State<AppState>) -> serde_json::Value {
     let snapshot = state.sm.lock().unwrap().state.clone();

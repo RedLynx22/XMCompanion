@@ -77,7 +77,7 @@ function checkForUpdates(manual) {
   if (manual) set(t("update_checking"), "");
   invoke("get_app_version")
     .then((current) =>
-      fetch("https://api.github.com/repos/RedLynx22/xmcompanion/releases/latest", {
+      fetch("https://api.github.com/repos/RedLynx22/XMCompanion/releases/latest", {
         headers: { Accept: "application/vnd.github+json" },
       }).then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -831,7 +831,7 @@ function updateWireConsole(res) {
   }
 }
 
-/// Texto del diccionario en el idioma elegido en el selector de idioma.
+/// Dictionary text in the language chosen in the language selector.
 function t(key) {
   const select = document.getElementById("lang-select");
   const lang = select ? select.value : "en";
@@ -1386,8 +1386,8 @@ document.addEventListener("DOMContentLoaded", () => {
   profileChips.forEach(chip => chip.classList.toggle('active', !!name && chip.dataset.profile === name));
 }
 
-// DSEE: el on/off viene del auricular; "working now" se deduce de que haya audio sonando
-// en Windows, porque el canal MDR no informa de que el DSP esté procesando.
+// DSEE: the on/off comes from the headset; "working now" is inferred from audio playing
+// in Windows, because the MDR channel does not report whether the DSP is processing.
 function applyAudioActivity(info) {
   const stateChip = document.getElementById('dsee-state-chip');
   const liveChip = document.getElementById('dsee-live-chip');
@@ -1417,7 +1417,7 @@ function refreshDashboard() {
 
 if (window.__TAURI__ && window.__TAURI__.event) {
     window.__TAURI__.event.listen("state-changed", (evt) => applyDeviceState(evt.payload)).catch(() => {});
-    // El auricular decide qué perfil está activo: si ninguno coincide, ningún chip se ilumina.
+    // The headset decides which profile is active: if none matches, no chip is lit.
     window.__TAURI__.event.listen("profile-match", (evt) => applyProfileMatch(evt.payload)).catch(() => {});
     window.__TAURI__.event.listen("audio-activity", (evt) => applyAudioActivity(evt.payload || {})).catch(() => {});
   } else {
