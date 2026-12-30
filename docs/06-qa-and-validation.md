@@ -41,6 +41,7 @@
 | QA-12 | Guided Headphone Pairing Assistant | Click "Pair Headphones" from header, alert banner, or installer | Modal provides 3-step guide, launches `DevicePairingWizard.exe`, and detects paired device | Pass | 2026-11-01 / Win11 / Subprocess trigger + live watch |
 | QA-13 | Window Startup Display Guarantee | Launch `xmcompanion-app.exe` directly | Main window immediately unminimizes, centers, and focuses (HWND non-zero) | Pass | 2026-11-01 / Win11 / HWND: 527162 |
 | QA-14 | Post-Install Pairing Assistant Trigger | Run `SonyBridge-Setup.exe` to completion | Completion screen offers direct pairing trigger and pre-checked launch flag (`--pair`) | Pass | 2026-11-01 / Win11 / Setup Wizard Forms |
+| QA-15 | NC Optimizer Calibration | Start Noise-Canceling Optimization from the app, follow on-device guidance, watch live progress | Calibration runs with live `0x85` progress; cancel works mid-run; headset generates its own guidance/tones | Pass | 2026-12-22 / Win11 / physical WH-1000XM3 (agent-led live session) |
 
 ---
 
@@ -53,6 +54,19 @@
 | QA-SYS-03 | Rapid Slider Thrashing | Rapidly drag the Ambient Sound slider back and forth 50 times | Debounce limits packet queue; no socket deadlock or buffer overflow | Pending |
 | QA-SYS-04 | Corrupt Packet Handling | Send malformed / truncated packet bytes to parser | Parser safely discards packet; no panic or memory corruption | Pending |
 | QA-SYS-05 | Adapter Disable | Disable Windows Bluetooth adapter via Settings while connected | App transitions cleanly to "Bluetooth Unavailable" state | Pending |
+
+---
+
+## Empirical Evidence Log
+
+Dated record of real-hardware sessions backing the QA matrix (rule above: a row is Pass only with date, environment, tester, and logs/commit).
+
+| Date | Environment | What was verified | Evidence |
+|---|---|---|---|
+| 2026-12-22 | Win11 + physical WH-1000XM3 (RFCOMM control channel, exclusive — app closed) | NC Optimizer end-to-end: capability probe (`0x80`/`0x81`) reported PERSONAL + BAROMETRIC_PRESSURE supported; calibration start/cancel with live progress (`0x85`); headset generated its own calibration guidance and tones | v0.5.1 changelog ("Verified on the WH-1000XM3"); row QA-15 |
+| 2026-12-22 | Same session | Live bidirectional MDR session: device identity, audio codec and DSEE status read from the headset | v0.5.1 changelog; supports the transport half of QA-01 |
+| 2026-12-20..23 | Daily use on physical WH-1000XM3 | Real-world failure modes found in production and fixed in v0.5.2: duplicated battery tooltip, watcher rebuild storm (no backoff), unbounded frame assembly buffer, stale/duplicate sessions, half-written config file | Commits `f2998b2`, `08b3fd2`, `40db4d5`, `7196779`, `04cf84e`, `4b631da`, `b1ef6b1` |
+| 2026-12-23 | Automated (workspace gate) | QA-SYS-04 parser invariants automated: mutant-guard tests, min-length boundary tests, bounded assembly buffer (74 tests green, clippy `-D warnings` clean) | Commits `038e2a5`, `34d4c95`, `7196779` |
 
 ---
 
